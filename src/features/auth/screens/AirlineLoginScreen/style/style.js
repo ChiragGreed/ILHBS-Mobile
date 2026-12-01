@@ -170,6 +170,27 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textDark,
   },
+  otpInput: {
+    height: 56,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: COLORS.inputBg,
+    borderWidth: 1,
+    borderColor: COLORS.inputBorder,
+    fontSize: 24,
+    fontWeight: '700',
+    letterSpacing: 12,
+    color: COLORS.textDark,
+    textAlign: 'center',
+  },
+  errorMessage: {
+    color: '#B91C1C',
+    fontSize: 13,
+    marginBottom: 12,
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
   passwordWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
