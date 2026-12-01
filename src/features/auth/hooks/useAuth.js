@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { airlineLoginApi, airlineVerifyApi, getMeApi } from "../services/authApi";
 
 const useAuth = () => {
@@ -11,11 +12,10 @@ const useAuth = () => {
         else return false;
     }
 
-    const getMeHandler = async () => {
-        const response = await getMeApi();
-        console.log("GetMeHandler ", response.data);
-        return response.data;
-    }
+    const getMeHandler = useCallback(async () => {
+        const res = await getMeApi();
+        return res; 
+    }, []);
 
     return { airlineLoginHandler, airlineVerifyHandler, getMeHandler }
 }

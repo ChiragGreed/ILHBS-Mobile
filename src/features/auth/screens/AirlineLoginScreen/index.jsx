@@ -50,7 +50,7 @@ const AirlinePanelLoginScreen = () => {
                                     onBack={() => setChallengeId(null)}
                                 />
                             ) : (
-                                <LoginForm />
+                                <LoginForm setChallengeId={setChallengeId} />
                             )}
                         </View>
                     </ScrollView>

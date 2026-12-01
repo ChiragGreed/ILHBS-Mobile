@@ -4,7 +4,7 @@ import { styles, EyeIcon, EyeOffIcon } from '../screens/AirlineLoginScreen/style
 import { useState } from 'react';
 import useAuth from '../hooks/useAuth';
 
-const LoginForm = () => {
+const LoginForm = ({ setChallengeId }) => {
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const [loginError, setLoginError] = useState('');
     const [username, setUsername] = useState('');

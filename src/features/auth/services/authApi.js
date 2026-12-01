@@ -26,6 +26,11 @@ export const airlineVerifyApi = async (challengeId, code) => {
 
 // Get Me 
 export const getMeApi = async () => {
-    const response = await api.get('/me');
-    return response;
+    try {
+        await api.get('/me');
+        return true;
+    } catch (error) {
+        return false;
+    }
+
 }

@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRouter } from 'expo-router';
 import { styles } from '../screens/AirlineLoginScreen/style/style';
 import { View, TextInput, TouchableOpacity, Text } from 'react-native';
+import useAuth from "../hooks/useAuth";
 
 const OtpVerificationScreen = ({ challengeId, onBack }) => {
     const [code, setCode] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const { airlineVerifyHandler } = useAuth();
+    const router = useRouter();
 
     const handleVerify = async () => {
         if (code.length !== 4 || isSubmitting) return;
@@ -15,6 +18,9 @@ const OtpVerificationScreen = ({ challengeId, onBack }) => {
         setErrorMessage('');
         try {
             const result = await airlineVerifyHandler(challengeId, code);
+            if (result === true) {
+                router.replace('/baggage-scan');
+            }
         } catch (error) {
             setErrorMessage(error?.response?.data?.message || error?.message || 'Unable to verify the code. Please try again.');
         } finally {
