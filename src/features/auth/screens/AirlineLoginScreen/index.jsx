@@ -1,11 +1,35 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, SafeAreaView, StatusBar, KeyboardAvoidingView, Platform, ScrollView, Image, ImageBackground } from 'react-native';
+import { useRouter } from 'expo-router';
 import { styles } from './style/style';
 import OtpVerificationScreen from '../../components/OtpVerificationScreen';
 import LoginForm from '../../components/LoginForm';
+import useAuth from '../../hooks/useAuth';
 
 const AirlinePanelLoginScreen = () => {
     const [challengeId, setChallengeId] = useState(null);
+    const router = useRouter();
+    const { getMeHandler } = useAuth();
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const redirectAuthenticatedUser = async () => {
+            try {
+                const isAuthenticated = await getMeHandler();
+                if (isMounted && isAuthenticated === true) {
+                    router.replace('/baggage-scan');
+                }
+            } catch (error) {
+                console.error('Unable to verify airline session:', error);
+            }
+        };
+
+        redirectAuthenticatedUser();
+        return () => {
+            isMounted = false;
+        };
+    }, [getMeHandler, router]);
 
     return (
         <SafeAreaView style={styles.safeArea}>

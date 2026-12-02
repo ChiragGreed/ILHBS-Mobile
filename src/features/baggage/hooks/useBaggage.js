@@ -3,7 +3,7 @@ import { scanBagTagApi } from "../services/baggageApi";
 const useBaggage = () => {
 
     const scanBagTagHandler = async (tagNumber) => {
-        const res =  await scanBagTagApi(tagNumber);
+        const res = await scanBagTagApi(tagNumber);
         return res; 
     }
 

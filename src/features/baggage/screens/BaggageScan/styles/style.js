@@ -128,6 +128,116 @@ export const LogoutIcon = ({ color = COLORS.errorText, size = 18 }) => (
   </Svg>
 );
 
+export const BriefcaseIcon = ({ color = COLORS.brandPrimary, size = 18 }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <Path d="M19 11H5m14 0a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2m14 0V9a2 2 0 0 0-2-2M5 11V9a2 2 0 0 1 2-2m0 0V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2M7 7h10" />
+  </Svg>
+);
+
+export const ArrowRightIcon = ({ color = COLORS.white, size = 18 }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <Line x1="5" y1="12" x2="19" y2="12" />
+    <Polyline points="13 6 19 12 13 18" />
+  </Svg>
+);
+
+export const ArrowLeftIcon = ({ color = COLORS.textLabel, size = 16 }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <Line x1="19" y1="12" x2="5" y2="12" />
+    <Polyline points="11 6 5 12 11 18" />
+  </Svg>
+);
+
+export const PhoneCallIcon = ({ color = COLORS.white, size = 17 }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <Path d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+  </Svg>
+);
+
+export const UploadIcon = ({ color = COLORS.textLabel, size = 15 }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <Polyline points="17 8 12 3 7 8" />
+    <Line x1="12" y1="3" x2="12" y2="15" />
+  </Svg>
+);
+
+export const CheckIcon = ({ color = COLORS.white, size = 13 }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={3}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <Polyline points="20 6 9 17 4 12" />
+  </Svg>
+);
+
+export const CloseIcon = ({ color = COLORS.textMuted, size = 14 }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth={2.2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <Line x1="18" y1="6" x2="6" y2="18" />
+    <Line x1="6" y1="6" x2="18" y2="18" />
+  </Svg>
+);
+
 export const BaggageScreeningIllustration = () => (
   <Svg width="100%" height={166} viewBox="0 0 360 170" fill="none">
     <Rect x={0} y={0} width={360} height={170} rx={12} fill="#F1F5F9" />
@@ -465,6 +575,20 @@ export const styles = StyleSheet.create({
     marginTop: 15,
     marginHorizontal: 4,
   },
+  stepConnectorActive: {
+    backgroundColor: COLORS.brandPrimary,
+  },
+  stepCircleCurrent: {
+    borderWidth: 3,
+    borderColor: COLORS.brandPrimaryTint,
+  },
+  stepLabelCompleted: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: COLORS.textLabel,
+    marginTop: 6,
+    textAlign: 'center',
+  },
 
   /* Hero Illustration Card */
   illustrationCard: {
@@ -605,5 +729,296 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: COLORS.errorText,
+  },
+  standaloneSignOutButton: {
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: COLORS.cardBg,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    ...cardShadow,
+  },
+
+  /* Bag Details Card */
+  detailsCard: {
+    backgroundColor: COLORS.cardBg,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    overflow: 'hidden',
+    ...cardShadow,
+  },
+  detailsCardHeader: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: COLORS.inputBg,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.inputBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  detailsCardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  detailsCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textDark,
+  },
+  statusTagBadge: {
+    backgroundColor: COLORS.brandPrimarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.brandPrimaryTint,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  statusTagText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.brandPrimary,
+  },
+  detailsGridRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.surfaceSoft,
+  },
+  detailsGridRowLast: {
+    borderBottomWidth: 0,
+  },
+  detailsGridCell: {
+    flex: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  detailsGridCellDivider: {
+    borderRightWidth: 1,
+    borderRightColor: COLORS.surfaceSoft,
+  },
+  detailsFieldLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  detailsFieldValue: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: COLORS.textDark,
+    marginTop: 4,
+  },
+  detailsFieldValueMono: {
+    fontFamily: Platform.select({
+      ios: 'Menlo',
+      android: 'monospace',
+      default: 'monospace',
+    }),
+    letterSpacing: 0.4,
+  },
+  detailsCardFooter: {
+    padding: 16,
+    backgroundColor: COLORS.inputBg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.inputBorder,
+    gap: 10,
+  },
+  primaryActionButton: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: COLORS.brandPrimary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    ...Platform.select({
+      ios: {
+        shadowColor: COLORS.brandPrimaryGlow,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 1,
+        shadowRadius: 16,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
+  },
+  primaryActionButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.white,
+    letterSpacing: 0.3,
+  },
+  secondaryActionButton: {
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  secondaryActionButtonText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: COLORS.textLabel,
+  },
+
+  /* VR Call Initiation Card */
+  vrFormCard: {
+    gap: 16,
+  },
+  vrCardHeader: {
+    gap: 4,
+  },
+  vrCardTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: COLORS.textDark,
+    lineHeight: 22,
+  },
+  vrCardSubtitle: {
+    fontSize: 13,
+    fontWeight: '400',
+    color: COLORS.textMuted,
+    lineHeight: 18,
+  },
+  vrFieldGroup: {
+    gap: 6,
+  },
+  vrFieldLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.textLabel,
+    letterSpacing: 0.1,
+  },
+  vrTextInput: {
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: COLORS.inputBg,
+    borderWidth: 1,
+    borderColor: COLORS.inputBorder,
+    fontSize: 14,
+    color: COLORS.textDark,
+  },
+  vrFileBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.inputBg,
+    borderWidth: 1,
+    borderColor: COLORS.inputBorder,
+    borderRadius: 10,
+    padding: 8,
+    gap: 10,
+  },
+  vrFilePickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.inputBorder,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  vrFilePickerText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.textLabel,
+  },
+  vrFileNameText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: COLORS.textMuted,
+  },
+  vrFileNameSelected: {
+    color: COLORS.textDark,
+  },
+  vrFileClearButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surfaceSoft,
+  },
+  vrConsentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingTop: 2,
+  },
+  vrCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: COLORS.textPlaceholder,
+    backgroundColor: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  vrCheckboxChecked: {
+    backgroundColor: COLORS.brandPrimary,
+    borderColor: COLORS.brandPrimary,
+  },
+  vrConsentText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '400',
+    color: COLORS.textLabel,
+    lineHeight: 19,
+  },
+  vrNoteBox: {
+    backgroundColor: COLORS.inputBg,
+    borderWidth: 1,
+    borderColor: COLORS.inputBorder,
+    borderRadius: 12,
+    padding: 12,
+  },
+  vrNoteText: {
+    fontSize: 12.5,
+    fontWeight: '400',
+    color: COLORS.textMuted,
+    lineHeight: 18,
+  },
+  vrNoteHighlight: {
+    fontWeight: '700',
+    color: COLORS.textDark,
+  },
+  vrActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 4,
+  },
+  vrBackButton: {
+    height: 48,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceSoft,
+    borderWidth: 1,
+    borderColor: COLORS.inputBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vrBackButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textLabel,
+  },
+  vrInitiateButton: {
+    flex: 1,
   },
 });

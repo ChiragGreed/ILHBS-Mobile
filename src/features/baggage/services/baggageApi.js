@@ -13,5 +13,6 @@ const api = axios.create({
 // BagTag Scan
 export const scanBagTagApi = async (tagNumber) => {
     const response = await api.post('/scanBagtag', { tagNumber });
+    await console.log("response:", response.data);
     return response.data;
 }
