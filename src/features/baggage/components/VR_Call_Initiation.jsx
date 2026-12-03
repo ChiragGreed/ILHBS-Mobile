@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Alert, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { styles, COLORS, CheckCircleIcon, PhoneCallIcon, UploadIcon, CheckIcon, CloseIcon, WarningIcon, LogoutIcon } from '../screens/BaggageScan/styles/style';
+import useBaggage from '../hooks/useBaggage';
 
 const STEPS = [
     { number: 1, label: 'Bag tag' },
@@ -9,16 +10,18 @@ const STEPS = [
     { number: 3, label: 'VR call' },
 ];
 
-const VR_Call_Initiation = ({ bagDetails, onBack, onInitiateCall, onPickBagTagFile, onPickBoardingPassFile, handleSignOut, isSubmitting = false, apiError = '', }) => {
+const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardingPassFile, handleSignOut }) => {
     const router = useRouter();
     const activeStep = 3;
 
+    const { submitAirlineFormHandler } = useBaggage();
     const [staffName, setStaffName] = useState('');
     const [aepNumber, setAepNumber] = useState('');
     const [bagTagFile, setBagTagFile] = useState(null);
     const [boardingPassFile, setBoardingPassFile] = useState(null);
     const [isConsented, setIsConsented] = useState(true);
     const [formError, setFormError] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const physicalCheckLocation = bagDetails?.physicalCheckLocationId ?? '';
 
@@ -71,15 +74,33 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onInitiateCall, onPickBagTagFi
         }
 
         setFormError('');
-        if (typeof onInitiateCall === 'function') {
-            await onInitiateCall({
-                staffName: trimmedStaff,
-                aepNumber: trimmedAep,
-                bagTagFile,
-                boardingPassFile,
-                isConsented,
-                bagDetails,
-            });
+        setIsSubmitting(true);
+
+        try {
+            const formData = new FormData();
+
+            formData.append('bagtag', String(bagDetails?.uniqid ?? ''));
+            formData.append('pubairstf', trimmedStaff);
+            formData.append('pubairaep', trimmedAep);
+
+            formData.append('pubbagtag', bagTagFile);
+            formData.append('pubbordng', boardingPassFile);
+
+            formData.append('consent', '1');
+
+            const response = await submitAirlineFormHandler(formData);
+            Alert.alert(
+                'VR call initiated',
+                response?.message || 'Your VR call request has been submitted.'
+            );
+        } catch (error) {
+            setFormError(
+                error?.response?.data?.message ||
+                error?.message ||
+                'Unable to submit the VR call request. Please try again.'
+            );
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -91,7 +112,7 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onInitiateCall, onPickBagTagFi
         router.replace('/airline-login');
     };
 
-    const displayError = formError || apiError;
+    const displayError = formError;
 
     return (
         <KeyboardAvoidingView

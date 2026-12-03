@@ -5,6 +5,7 @@ import { styles, COLORS } from './styles/style';
 import useAuth from '../../../auth/hooks/useAuth';
 import FindBagTag from '../../components/FindBagTag';
 import Bagdetail from '../../components/BagDetail';
+import { pickDocumentImage } from '../../utils/documentPicker';
 import VR_Call_Initiation from '../../components/VR_Call_Initiation';
 
 const BaggageScan = () => {
@@ -13,7 +14,6 @@ const BaggageScan = () => {
   const [activeStep, setActiveStep] = useState(1);
 
   const { getMeHandler } = useAuth();
-
 
   useEffect(() => {
     let isMounted = true;
@@ -35,7 +35,13 @@ const BaggageScan = () => {
     };
   }, [getMeHandler, router]);
 
+  const handlePickBagTagFile = () => {
+    return pickDocumentImage();
+  };
 
+  const handlePickBoardingPassFile = () => {
+    return pickDocumentImage();
+  };
 
   const handleSignOut = () => {
     // TODO: Clear session tokens / auth state before navigating
@@ -72,6 +78,8 @@ const BaggageScan = () => {
           bagDetails={bagDetails}
           handleSignOut={handleSignOut}
           onBack={() => setActiveStep(2)}
+          onPickBagTagFile={handlePickBagTagFile}
+          onPickBoardingPassFile={handlePickBoardingPassFile}
         />
       ) : bagDetails ? (
         <Bagdetail
