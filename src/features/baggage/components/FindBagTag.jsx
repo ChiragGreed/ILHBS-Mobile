@@ -25,7 +25,7 @@ const FindBagTag = ({ handleSignOut, onBagFound }) => {
     const activeStep = 1;
 
     const handleBagTagChange = (value) => {
-        const cleaned = value.replace(/\s+/g, '').slice(0, 10);
+        const cleaned = value.replace(/\D/g, '').slice(0, 10);
         setBagTag(cleaned);
         if (inputError) setInputError('');
         if (apiError) setApiError('');
@@ -47,13 +47,22 @@ const FindBagTag = ({ handleSignOut, onBagFound }) => {
             return;
         }
 
+        if (!/^\d{10}$/.test(trimmed)) {
+            setInputError('Bag tag must contain exactly 10 digits.');
+            return;
+        }
+
         setInputError('');
         setApiError('');
         setIsSearching(true);
 
         try {
             const bagDetails = await scanBagTagHandler(trimmed);
-            onBagFound?.(bagDetails);
+
+            onBagFound?.({
+                ...bagDetails,
+                scannedBagTag: trimmed,
+            });
         } catch (error) {
             setApiError(
                 error?.response?.data?.message ||

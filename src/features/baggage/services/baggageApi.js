@@ -1,10 +1,10 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'http://10.0.2.2:5173/api/airline',
+    baseURL: 'https://ilhbs-app.dialit.co.in/api/airline',
     withCredentials: true,
     headers: {
-        'Origin': 'http://localhost:5173',
+        'Origin': 'https://ilhbs-app.dialit.co.in',
         'Content-Type': 'application/json',
         'x-calling-app-request': '1'
     }

@@ -3,6 +3,7 @@ import { Alert, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, P
 import { useRouter } from 'expo-router';
 import { styles, COLORS, CheckCircleIcon, PhoneCallIcon, UploadIcon, CheckIcon, CloseIcon, WarningIcon, LogoutIcon } from '../screens/BaggageScan/styles/style';
 import useBaggage from '../hooks/useBaggage';
+import { initiateCall } from '../../calls/services/initiateCall';
 
 const STEPS = [
     { number: 1, label: 'Bag tag' },
@@ -19,11 +20,17 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
     const [aepNumber, setAepNumber] = useState('');
     const [bagTagFile, setBagTagFile] = useState(null);
     const [boardingPassFile, setBoardingPassFile] = useState(null);
-    const [isConsented, setIsConsented] = useState(true);
+    const [isConsented, setIsConsented] = useState(false);
     const [formError, setFormError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [formSaved, setFormSaved] = useState(false);
+
+    const [isInitiatingCall, setIsInitiatingCall] = useState(false);
+    const [callInitiated, setCallInitiated] = useState(false);
+    const [callError, setCallError] = useState('');
 
     const physicalCheckLocation = bagDetails?.physicalCheckLocationId ?? '';
+    const locationId = bagDetails?.physicalCheckLocationId ?? bagDetails?.vrLocationId;
 
     const clearErrors = () => {
         if (formError) setFormError('');
@@ -50,8 +57,36 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
         }
     };
 
+    const handleInitiateCall = async () => {
+        if (isInitiatingCall || callInitiated) return;
+
+        setCallError('');
+        setIsInitiatingCall(true);
+
+        try {
+            const result = await initiateCall(bagDetails);
+
+            setCallInitiated(true);
+
+            console.log('Call initiated successfully:', result);
+
+            Alert.alert(
+                'Call request sent',
+                'Your VR call request has been sent to the receiver.'
+            );
+        } catch (error) {
+            console.log('Call initiation failed:', error);
+
+            setCallError(
+                error?.message || 'Unable to initiate the VR call. Please retry.'
+            );
+        } finally {
+            setIsInitiatingCall(false);
+        }
+    };
+
     const handleSubmit = async () => {
-        if (isSubmitting) return;
+        if (isSubmitting || formSaved) return;
 
         const trimmedStaff = staffName.trim();
         const trimmedAep = aepNumber.trim();
@@ -72,9 +107,15 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
             setFormError('Please confirm passenger consent before initiating the VR call.');
             return;
         }
+        if (locationId == null || String(locationId).trim() === '') {
+            setFormError('No VR location is mapped to this baggage record.');
+            return;
+        }
 
         setFormError('');
         setIsSubmitting(true);
+
+        let formSubmitted = false;
 
         try {
             const formData = new FormData();
@@ -82,25 +123,29 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
             formData.append('bagtag', String(bagDetails?.uniqid ?? ''));
             formData.append('pubairstf', trimmedStaff);
             formData.append('pubairaep', trimmedAep);
-
             formData.append('pubbagtag', bagTagFile);
             formData.append('pubbordng', boardingPassFile);
-
             formData.append('consent', '1');
 
-            const response = await submitAirlineFormHandler(formData);
-            Alert.alert(
-                'VR call initiated',
-                response?.message || 'Your VR call request has been submitted.'
-            );
+            await submitAirlineFormHandler(formData);
+
+            // Prevent another form submission.
+            setFormSaved(true);
+            formSubmitted = true;
+
         } catch (error) {
             setFormError(
                 error?.response?.data?.message ||
                 error?.message ||
-                'Unable to submit the VR call request. Please try again.'
+                'Unable to submit the airline form. Please try again.'
             );
         } finally {
             setIsSubmitting(false);
+        }
+
+        // Initiate the call only after the form has been saved.
+        if (formSubmitted) {
+            await handleInitiateCall();
         }
     };
 
@@ -112,7 +157,7 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
         router.replace('/airline-login');
     };
 
-    const displayError = formError;
+    const displayError = formError || callError;
 
     return (
         <KeyboardAvoidingView
@@ -389,16 +434,17 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
                                 styles.primaryActionButton,
                                 styles.vrInitiateButton,
                                 isSubmitting && styles.searchButtonDisabled,
+                                (isSubmitting || isInitiatingCall || callInitiated) && styles.searchButtonDisabled
                             ]}
-                            onPress={handleSubmit}
+                            onPress={formSaved ? handleInitiateCall : handleSubmit}
+                            disabled={isSubmitting || isInitiatingCall || callInitiated}
                             activeOpacity={0.85}
                             accessibilityRole="button"
                             accessibilityLabel="Initiate VR call"
-                            disabled={isSubmitting}
                         >
                             <PhoneCallIcon color={COLORS.white} size={17} />
                             <Text style={styles.primaryActionButtonText}>
-                                {isSubmitting ? 'Initiating...' : 'Initiate VR call'}
+                                {isSubmitting ? 'Submitting form...' : isInitiatingCall ? 'Connecting call...' : callInitiated ? 'Call request sent' : formSaved ? 'Retry call' : 'Initiate VR call'}
                             </Text>
                         </TouchableOpacity>
                     </View>

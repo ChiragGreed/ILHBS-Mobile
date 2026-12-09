@@ -1,10 +1,10 @@
 import axios from 'axios';
 
 const api = axios.create({
-    baseURL: 'http://10.0.2.2:5173/api/auth',
+    baseURL: 'https://ilhbs-app.dialit.co.in/api/auth',
     withCredentials: true,
     headers: {
-        'Origin': 'http://localhost:5173',
+        'Origin': 'https://ilhbs-app.dialit.co.in',
         'Content-Type': 'application/json',
         'x-calling-app-request': '1'
     }
@@ -12,9 +12,29 @@ const api = axios.create({
 
 // Inline Login
 export const airlineLoginApi = async (username, password) => {
-    const response = await api.post('/airline/login', { username, password });
-    console.log('login Data', response.data.challengeId);
-    return response.data.challengeId;
+
+    try {
+        const response = await api.post('/airline/login', { username, password });
+        console.log('login Data', response.data.challengeId);
+        return response.data.challengeId;
+    } catch (error) {
+        if (error.response) {
+            // The server responded with a status code outside the 2xx range
+            console.error('Full Error Response:', error.response);
+            console.error('Error Data:', error.response.data);
+            console.error('Status Code:', error.response.status);
+        } else if (error.request) {
+            // The request was made, but no response was received (e.g., network error)
+            console.error('No Response Received:', error.request);
+        } else {
+            // Something happened in setting up the request
+            console.error('Request Setup Error:', error.message);
+        }
+
+        // Re-throw the error or its data so the calling function knows it failed
+        throw error.response?.data || error;
+
+    }
 }
 
 // Inline Verify

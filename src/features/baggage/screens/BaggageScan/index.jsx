@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, SafeAreaView, StatusBar, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { styles, COLORS } from './styles/style';
@@ -7,6 +7,7 @@ import FindBagTag from '../../components/FindBagTag';
 import Bagdetail from '../../components/BagDetail';
 import { pickDocumentImage } from '../../utils/documentPicker';
 import VR_Call_Initiation from '../../components/VR_Call_Initiation';
+import { connectSignaling } from '../../../calls/services/signalingService'
 
 const BaggageScan = () => {
   const router = useRouter();
@@ -34,6 +35,33 @@ const BaggageScan = () => {
       isMounted = false;
     };
   }, [getMeHandler, router]);
+
+  useEffect(() => {
+    const socket = connectSignaling();
+
+    const handleConnect = () => {
+      console.log('Socket connected successfully!');
+      console.log('Socket ID:', socket.id);
+    };
+
+    const handleConnectError = (error) => {
+      console.log('Socket connection failed:', error.message);
+    };
+
+    const handleDisconnect = (reason) => {
+      console.log('Socket disconnected:', reason);
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('connect_error', handleConnectError);
+    socket.on('disconnect', handleDisconnect);
+
+    return () => {
+      socket.off('connect', handleConnect);
+      socket.off('connect_error', handleConnectError);
+      socket.off('disconnect', handleDisconnect);
+    };
+  }, []);
 
   const handlePickBagTagFile = () => {
     return pickDocumentImage();
