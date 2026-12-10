@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { styles, COLORS, CheckCircleIcon, PhoneCallIcon, UploadIcon, CheckIcon, CloseIcon, WarningIcon, LogoutIcon } from '../screens/BaggageScan/styles/style';
 import useBaggage from '../hooks/useBaggage';
@@ -70,10 +70,14 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
 
             console.log('Call initiated successfully:', result);
 
-            Alert.alert(
-                'Call request sent',
-                'Your VR call request has been sent to the receiver.'
-            );
+            router.replace({
+                pathname: '/VR_App',
+                params: {
+                    bagTag: String(bagDetails?.scannedBagTag ?? '').trim(),
+                    callerName: 'AC',
+                    ringDeadline: result?.ringDeadline ?? '',
+                },
+            });
         } catch (error) {
             console.log('Call initiation failed:', error);
 

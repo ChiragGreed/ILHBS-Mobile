@@ -8,7 +8,7 @@ const pendingRequests = new Map();
 const createRequestId = () => uuidv4();;
 
 export const initiateCall = async (bagDetails) => {
-    console.log(bagDetails);
+    console.log("bagDetails:", bagDetails);
     const socket = getSignalingSocket();
 
     if (!socket?.connected) {
