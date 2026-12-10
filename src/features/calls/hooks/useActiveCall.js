@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { getSignalingSocket } from '../services/signalingService';
 import { signalingRequest } from '../utils/signalingRequest';
@@ -8,11 +7,6 @@ import { useMediaPermissions } from './useMediaPermissions';
 const ACTIVE_RING_STATUSES = new Set(['CREATED', 'QUEUED', 'RINGING']);
 const ACTIVE_CALL_STATUSES = new Set(['CREATED', 'QUEUED', 'RINGING', 'ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING']);
 const ENDED_CALL_STATUSES = new Set(['REJECTED', 'CANCELLED', 'TIMED_OUT', 'FAILED', 'ENDED']);
-
-const { requestPermissions } = useMediaPermissions();
-const permissionRequestStarted = useRef(false);
-const [mediaPermissionError, setMediaPermissionError] = useState('');
-
 
 export const getCallObject = (payload) =>
     payload?.data?.call ||
@@ -45,6 +39,9 @@ const parseRingDeadline = (value) => {
 };
 
 const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
+    const { requestPermissions } = useMediaPermissions();
+    const permissionRequestStarted = useRef(false);
+    const [mediaPermissionError, setMediaPermissionError] = useState('');
     const [callDataState, setCallDataState] = useState(getCallObject(callData));
     const [isCancelling, setIsCancelling] = useState(false);
     const [cancellationError, setCancellationError] = useState('');
@@ -86,7 +83,7 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
 
                 const result = await requestPermissions();
 
-                if (!result.allGranted) {
+                if (!result || !result.allGranted) {
                     setMediaPermissionError(getPermissionError(result));
                     return;
                 }
@@ -246,6 +243,10 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
     };
 
     const getPermissionError = (result) => {
+        if (!result) {
+            return 'Unable to request camera and microphone permissions. Please check your device settings and try again.';
+        }
+
         const missingPermissions = [];
 
         if (!result.cameraGranted) {
