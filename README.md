@@ -1,56 +1,151 @@
-# Welcome to your Expo app 👋
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+# ILHBS Mobile
 
-## Get started
+A React Native mobile application built with Expo for the **Integrated Lost & Found Baggage Handling System (ILHBS)**.
 
-1. Install dependencies
+## Project Status
 
-   ```bash
-   npm install
-   ```
+Active development. The current caller-side flow supports airline authentication, baggage details submission, and initiating a call request to the assigned Inline receiver.
 
-2. Start the app
+Full WebRTC audio/video negotiation is not implemented yet.
 
-   ```bash
-   npx expo start
-   ```
+## Features
 
-In the output, you'll find options to open the app in a
+- Airline email authentication with OTP verification.
+- Baggage reporting and document image capture.
+- Form validation and duplicate-submission protection.
+- Call initiation using the baggage tag/reference.
+- Signaling updates for ringing, accepted, and ended states.
+- Camera and microphone permission handling.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+The receiver-side workflow is outside the current mobile implementation scope.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Tech Stack
 
-## Get a fresh project
+- React Native
+- Expo SDK 58
+- Expo Router
+- Axios
+- Socket.IO Client
+- Expo Camera
+- Expo Audio
 
-When you're ready, run:
+## Getting Started
+
+### Prerequisites
+
+- Node.js
+- npm
+- Android device or emulator
+- Expo account for EAS cloud builds
+
+### Installation
 
 ```bash
-npm run reset-project
+git clone https://github.com/ChiragGreed/ILHBS-Mobile.git
+cd ILHBS-Mobile
+npm install
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+### Start the application
 
-### Other setup steps
+```bash
+npx expo start
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Android APK Build
 
-## Learn more
+This project uses Expo Application Services (EAS).
 
-To learn more about developing your project with Expo, look at the following resources:
+### 1. Login
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npx eas-cli@latest login
+```
 
-## Join the community
+### 2. Configure EAS
 
-Join our community of developers creating universal apps.
+```bash
+npx eas-cli@latest build:configure
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### 3. Configure `eas.json`
+
+Use an internal-distribution APK profile:
+
+```json
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}
+```
+
+### 4. Build APK
+
+```bash
+npx eas-cli@latest build --platform android --profile preview
+```
+
+Once the build completes, EAS provides an APK download link that can be shared with testers.
+
+## Project Structure
+
+```text
+src/
+├── app/                  # Expo Router routes and layouts
+├── components/           # Shared UI components
+├── constants/            # Shared constants and theme
+├── features/
+│   ├── auth/             # Authentication
+│   ├── baggage/          # Baggage workflow
+│   └── calls/            # Caller-side calling functionality
+├── hooks/                # Shared hooks
+└── global.css
+
+assets/                   # Images, icons, and other assets
+```
+
+## Caller-Side Calling Flow
+
+1. Airline user signs in.
+2. User enters baggage details and attaches the required document.
+3. The app submits the baggage form.
+4. User initiates a call request.
+5. The app receives signaling updates from the server.
+6. After receiver acceptance, the app requests camera and microphone permissions.
+
+### Pending Work
+
+WebRTC peer connection establishment and SDP/ICE signaling exchange are not yet implemented.
+
+Therefore, reaching the `ACCEPTED` state does not currently mean that a live audio/video session has been established.
+
+## Backend
+
+The mobile app currently communicates with:
+
+`https://ilhbs-app.dialit.co.in`
+
+Valid backend access and authentication are required.
+
+Never commit credentials, session cookies, or OTPs to the repository.
+
+## Development Notes
+
+- This repository contains the mobile client only.
+- The older [Airline Public Panel Development](https://github.com/ChiragGreed/Airline-public-panel-development) repository is a local reference, not the production source of truth.
+- Physical Android device testing is recommended for authentication, document capture, permissions, and signaling.
+
+## License
+
+See [LICENSE](./LICENSE).
