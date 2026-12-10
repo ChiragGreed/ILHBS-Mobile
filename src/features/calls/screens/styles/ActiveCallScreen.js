@@ -363,4 +363,24 @@ export const styles = StyleSheet.create({
         color: COLORS.textMuted,
         paddingBottom: 4,
     },
+    permissionErrorContainer: {
+        backgroundColor: COLORS.errorBg,
+        borderWidth: 1,
+        borderColor: COLORS.errorBorder,
+        borderRadius: 12,
+        padding: 14,
+        gap: 6,
+    },
+
+    permissionErrorTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: COLORS.errorText,
+    },
+
+    permissionErrorText: {
+        fontSize: 13,
+        lineHeight: 19,
+        color: COLORS.errorText,
+    },
 });

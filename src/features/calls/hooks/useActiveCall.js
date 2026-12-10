@@ -2,10 +2,17 @@ import { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { getSignalingSocket } from '../services/signalingService';
 import { signalingRequest } from '../utils/signalingRequest';
+import { useEffect, useRef, useState } from 'react';
+import { useMediaPermissions } from './useMediaPermissions';
 
 const ACTIVE_RING_STATUSES = new Set(['CREATED', 'QUEUED', 'RINGING']);
 const ACTIVE_CALL_STATUSES = new Set(['CREATED', 'QUEUED', 'RINGING', 'ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING']);
 const ENDED_CALL_STATUSES = new Set(['REJECTED', 'CANCELLED', 'TIMED_OUT', 'FAILED', 'ENDED']);
+
+const { requestPermissions } = useMediaPermissions();
+const permissionRequestStarted = useRef(false);
+const [mediaPermissionError, setMediaPermissionError] = useState('');
+
 
 export const getCallObject = (payload) =>
     payload?.data?.call ||
@@ -68,10 +75,24 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
 
         if (!socket || callId == null) return undefined;
 
-        const handleCallAccepted = (data) => {
+        const handleCallAccepted = async (data) => {
             const acceptedCall = getCallObject(data);
             if (String(getCallId(data)) !== String(callId)) return;
             if (!acceptedCall) return;
+
+
+            if (!permissionRequestStarted.current) {
+                permissionRequestStarted.current = true;
+
+                const result = await requestPermissions();
+
+                if (!result.allGranted) {
+                    setMediaPermissionError(getPermissionError(result));
+                    return;
+                }
+
+                setMediaPermissionError('');
+            }
 
             console.log('Call accepted:', data);
             setCallDataState((previous) =>
@@ -224,7 +245,25 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
         }
     };
 
-    return { callDataState, isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress, };
+    const getPermissionError = (result) => {
+        const missingPermissions = [];
+
+        if (!result.cameraGranted) {
+            missingPermissions.push('camera');
+        }
+
+        if (!result.microphoneGranted) {
+            missingPermissions.push('microphone');
+        }
+
+        if (missingPermissions.length === 2) {
+            return 'Camera and microphone access are required to start this video call. Please enable both permissions in your device settings and try again.';
+        }
+
+        return `${missingPermissions[0]} access is required to start this video call. Please enable ${missingPermissions[0]} permission in your device settings and try again.`;
+    };
+
+    return { callDataState, isCancelling, cancellationError, mediaPermissionError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress, getPermissionError };
 };
 
 export default useActiveCall;

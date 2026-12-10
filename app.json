@@ -40,7 +40,8 @@
           "cameraPermission": "Allow ILHBS Mobile to use the camera to capture baggage documentation.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -43,7 +43,7 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
         params.callerName ||
         'AC';
 
-    const { isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress } = useActiveCall({ callData, rawCallData, onCancelCall, router });
+    const { isCancelling, cancellationError, remainingSeconds, mediaPermissionError, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress } = useActiveCall({ callData, rawCallData, onCancelCall, router });
 
     const { dot1Anim, dot2Anim, dot3Anim, pulseScale, pulseOpacity, getDotStyle } = useActiveCallAnimation(isRinging);
 
@@ -231,6 +231,19 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                             </Text>
                         </TouchableOpacity>
                     </View>
+
+                    {/* ── Bottom Request Saved Notice ── */}
+                    {mediaPermissionError ? (
+                        <View style={styles.permissionErrorContainer}>
+                            <Text style={styles.permissionErrorTitle}>
+                                Media permissions required
+                            </Text>
+
+                            <Text style={styles.permissionErrorText}>
+                                {mediaPermissionError}
+                            </Text>
+                        </View>
+                    ) : null}
 
                     {/* ── Bottom Request Saved Notice ── */}
                     <Text style={styles.footerNotice}>{footerNotice}</Text>
