@@ -73,9 +73,9 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
             router.replace({
                 pathname: '/VR_App',
                 params: {
-                    bagTag: String(bagDetails?.scannedBagTag ?? '').trim(),
+                    callData: JSON.stringify(result),
+                    bagTag: String(bagDetails?.scannedBagTag ?? ''),
                     callerName: 'AC',
-                    ringDeadline: result?.ringDeadline ?? '',
                 },
             });
         } catch (error) {

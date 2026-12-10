@@ -1,161 +1,96 @@
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, SafeAreaView, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, SafeAreaView, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import 'react-native-get-random-values';
 import { COLORS, styles } from './styles/ActiveCallScreen';
 import { PhoneCallIcon, PhoneOffIcon } from './styles/ActiveCallScreen';
+import useActiveCall, { getCallObject } from '../hooks/useActiveCall';
+import useActiveCallAnimation from '../hooks/useActiveCallAnimation';
 
-const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNameProp, initialSeconds = 51, connectionLabel = 'Live connection', onCancelCall }) => {
+const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNameProp, callData: callDataProp, connectionLabel = 'Live connection', onCancelCall }) => {
     const router = useRouter();
     const params = useLocalSearchParams();
+
+    const rawCallData = callDataProp || (
+        Array.isArray(params.callData)
+            ? params.callData[0]
+            : params.callData
+    );
+
+    let callData = null;
+
+    if (typeof rawCallData === 'object') {
+        callData = rawCallData;
+    } else if (typeof rawCallData === 'string' && rawCallData) {
+        try {
+            callData = JSON.parse(rawCallData);
+        } catch (error) {
+            console.log('Unable to parse call data:', error);
+        }
+    }
+
+    callData = getCallObject(callData);
 
     const resolvedBagTag =
         bagTagProp ||
         bagDetails?.scannedBagTag ||
         bagDetails?.tagNumber ||
-        (typeof params?.bagTag === 'string' && params.bagTag.trim() ? params.bagTag.trim() : '') ||
+        params.bagTag ||
+        callData?.callReference ||
         '—';
 
-    const resolvedCaller = callerNameProp || (typeof params?.callerName === 'string' && params.callerName.trim() ? params.callerName.trim() : '') || 'AC';
+    const resolvedCaller =
+        callerNameProp ||
+        params.callerName ||
+        'AC';
 
-    const [remainingSeconds, setRemainingSeconds] = useState(initialSeconds);
-    const [callState, setCallState] = useState('ringing'); // 'ringing' | 'cancelled' | 'timeout'
+    const { isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress } = useActiveCall({ callData, rawCallData, onCancelCall, router });
 
-    // Animations for pulsing ring & sequential waiting dots
-    const ringPulse = useRef(new Animated.Value(0)).current;
-    const dot1Anim = useRef(new Animated.Value(0)).current;
-    const dot2Anim = useRef(new Animated.Value(0)).current;
-    const dot3Anim = useRef(new Animated.Value(0)).current;
+    const { dot1Anim, dot2Anim, dot3Anim, pulseScale, pulseOpacity, getDotStyle } = useActiveCallAnimation(isRinging);
 
-    useEffect(() => {
-        setRemainingSeconds(initialSeconds);
-        setCallState('ringing');
-    }, [initialSeconds]);
-
-    // Countdown timer while ringing
-    useEffect(() => {
-        if (callState !== 'ringing') return undefined;
-
-        const timer = setInterval(() => {
-            setRemainingSeconds((prev) => {
-                if (prev <= 1) {
-                    clearInterval(timer);
-                    setCallState('timeout');
-                    return 0;
-                }
-                return prev - 1;
-            });
-        }, 1000);
-
-        return () => clearInterval(timer);
-    }, [callState]);
-
-    // Pulsing ring & waiting dots loop while ringing
-    useEffect(() => {
-        if (callState !== 'ringing') {
-            ringPulse.setValue(0);
-            dot1Anim.setValue(0);
-            dot2Anim.setValue(0);
-            dot3Anim.setValue(0);
-            return undefined;
-        }
-
-        const pulseLoop = Animated.loop(
-            Animated.timing(ringPulse, {
-                toValue: 1,
-                duration: 2200,
-                easing: Easing.bezier(0.24, 0, 0.38, 1),
-                useNativeDriver: true,
-            })
-        );
-
-        const makeDotLoop = (animValue, delay) =>
-            Animated.loop(
-                Animated.sequence([
-                    Animated.delay(delay),
-                    Animated.timing(animValue, {
-                        toValue: 1,
-                        duration: 550,
-                        easing: Easing.inOut(Easing.ease),
-                        useNativeDriver: true,
-                    }),
-                    Animated.timing(animValue, {
-                        toValue: 0,
-                        duration: 550,
-                        easing: Easing.inOut(Easing.ease),
-                        useNativeDriver: true,
-                    }),
-                    Animated.delay(300),
-                ])
-            );
-
-        const d1 = makeDotLoop(dot1Anim, 0);
-        const d2 = makeDotLoop(dot2Anim, 200);
-        const d3 = makeDotLoop(dot3Anim, 400);
-
-        pulseLoop.start();
-        d1.start();
-        d2.start();
-        d3.start();
-
-        return () => {
-            pulseLoop.stop();
-            d1.stop();
-            d2.stop();
-            d3.stop();
-        };
-    }, [callState, ringPulse, dot1Anim, dot2Anim, dot3Anim]);
-
-    const handleCancelPress = () => {
-        if (callState !== 'ringing') return;
-
-        setCallState('cancelled');
-
-        if (typeof onCancelCall === 'function') {
-            onCancelCall();
-            return;
-        }
-
-        if (router.canGoBack()) {
-            router.back();
-        }
+    const stageTitleByState = {
+        CREATED: 'Creating call',
+        QUEUED: 'Call queued',
+        RINGING: 'Calling receiver',
+        REJECTED: 'Call rejected',
+        CANCELLED: 'Call cancelled',
+        TIMED_OUT: 'Call timed out',
+        ACCEPTED: 'Call accepted',
+        CONNECTING: 'Connecting call',
+        CONNECTED: 'Call connected',
+        RECONNECTING: 'Reconnecting call',
+        FAILED: 'Call failed',
+        ENDED: 'Call ended',
     };
 
-    const isRinging = callState === 'ringing';
-    const isCancelled = callState === 'cancelled';
+    const stageSubtitleByState = {
+        CREATED: 'The call is being created',
+        QUEUED: 'Waiting for the receiver queue',
+        RINGING: 'Waiting for the receiver to answer',
+        REJECTED: 'The receiver rejected the call',
+        CANCELLED: 'The call was cancelled',
+        TIMED_OUT: 'The call reached the server timeout',
+        ACCEPTED: 'The receiver accepted the call',
+        CONNECTING: 'Establishing the call connection',
+        CONNECTED: 'The call is connected',
+        RECONNECTING: 'Restoring the call connection',
+        FAILED: 'The call could not continue',
+        ENDED: 'The call has ended',
+    };
 
-    const pulseScale = ringPulse.interpolate({
-        inputRange: [0, 0.7, 1],
-        outputRange: [0.95, 1.32, 1.32],
-    });
-    const pulseOpacity = ringPulse.interpolate({
-        inputRange: [0, 0.7, 1],
-        outputRange: [0.5, 0, 0],
-    });
-
-    const getDotStyle = (animValue) => ({
-        opacity: animValue.interpolate({
-            inputRange: [0, 1],
-            outputRange: [0.35, 1],
-        }),
-        transform: [
-            {
-                scale: animValue.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.9, 1.15],
-                }),
-            },
-        ],
-    });
-
-    const stageTitle = isRinging ? 'Calling receiver' : isCancelled ? 'Call cancelled' : 'No answer';
-
-    const stageSubtitle = isRinging ? 'Waiting for the receiver to answer' : isCancelled ? 'You cancelled this VR call request' : 'The receiver did not answer in time';
-
-    const countdownLabel = isRinging ? `${remainingSeconds}s remaining` : isCancelled ? 'Call cancelled' : '0s remaining';
-
-    const statusBadgeText = isRinging ? 'Ringing' : isCancelled ? 'Cancelled' : 'Timed out';
-
-    const footerNotice = isRinging ? 'Request saved. Calling the Inline receiver.' : isCancelled ? 'VR call request cancelled by caller.' : 'VR call request timed out without an answer.';
+    const stageTitle = stageTitleByState[serverCallState] || 'Call status unavailable';
+    const stageSubtitle = stageSubtitleByState[serverCallState] || 'Waiting for call status';
+    const countdownLabel = isRinging
+        ? remainingSeconds > 0
+            ? `${remainingSeconds}s remaining`
+            : 'Awaiting server update'
+        : isActiveCall
+            ? serverCallState
+            : '0s remaining';
+    const statusBadgeText = serverCallState;
+    const footerNotice = cancellationError ||
+        (isEndedCall
+            ? `VR call status: ${serverCallState}`
+            : 'Request saved. Calling the Inline receiver.');
 
     return (
         <SafeAreaView style={styles.safeArea}>
@@ -198,7 +133,7 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                             <Text style={styles.contextCallerLabel}>Caller: {resolvedCaller}</Text>
                         </View>
                         <Text style={styles.contextStateLabel}>
-                            {isRinging ? 'Outcall active' : isCancelled ? 'Outcall ended' : 'Outcall expired'}
+                            {isEndedCall ? 'Outcall ended' : isActiveCall ? 'Outcall active' : 'Outcall status'}
                         </Text>
                     </View>
 
@@ -265,13 +200,13 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                             <View
                                 style={[
                                     styles.statusBadge,
-                                    !isRinging && styles.statusBadgeEnded,
+                                    isEndedCall && styles.statusBadgeEnded,
                                 ]}
                             >
                                 <Text
                                     style={[
                                         styles.statusBadgeText,
-                                        !isRinging && styles.statusBadgeTextEnded,
+                                        isEndedCall && styles.statusBadgeTextEnded,
                                     ]}
                                 >
                                     {statusBadgeText}
@@ -282,16 +217,18 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                         <TouchableOpacity
                             style={[
                                 styles.cancelButton,
-                                !isRinging && styles.cancelButtonDisabled,
+                                (!canCancel || isCancelling) && styles.cancelButtonDisabled,
                             ]}
                             onPress={handleCancelPress}
-                            disabled={!isRinging}
+                            disabled={!canCancel || isCancelling}
                             activeOpacity={0.8}
                             accessibilityRole="button"
                             accessibilityLabel="Cancel call"
                         >
                             <PhoneOffIcon color={COLORS.errorText} size={17} />
-                            <Text style={styles.cancelButtonText}>Cancel call</Text>
+                            <Text style={styles.cancelButtonText}>
+                                {isCancelling ? 'Cancelling...' : 'Cancel call'}
+                            </Text>
                         </TouchableOpacity>
                     </View>
 

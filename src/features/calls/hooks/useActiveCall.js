@@ -1,0 +1,230 @@
+import { useEffect, useState } from 'react';
+import { v4 as uuidv4 } from 'uuid';
+import { getSignalingSocket } from '../services/signalingService';
+import { signalingRequest } from '../utils/signalingRequest';
+
+const ACTIVE_RING_STATUSES = new Set(['CREATED', 'QUEUED', 'RINGING']);
+const ACTIVE_CALL_STATUSES = new Set(['CREATED', 'QUEUED', 'RINGING', 'ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING']);
+const ENDED_CALL_STATUSES = new Set(['REJECTED', 'CANCELLED', 'TIMED_OUT', 'FAILED', 'ENDED']);
+
+export const getCallObject = (payload) =>
+    payload?.data?.call ||
+    payload?.call ||
+    payload?.data ||
+    payload ||
+    null;
+
+const getCallId = (payload) => {
+    const call = getCallObject(payload);
+    return call?.callId || call?.id || payload?.callId || payload?.id || null;
+};
+
+const parseRingDeadline = (value) => {
+    if (typeof value === 'number') {
+        return value < 1000000000000 ? value * 1000 : value;
+    }
+
+    if (typeof value === 'string' && value.trim()) {
+        const numericValue = Number(value);
+        if (Number.isFinite(numericValue)) {
+            return numericValue < 1000000000000 ? numericValue * 1000 : numericValue;
+        }
+
+        const timestamp = Date.parse(value);
+        return Number.isNaN(timestamp) ? null : timestamp;
+    }
+
+    return null;
+};
+
+const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
+    const [callDataState, setCallDataState] = useState(getCallObject(callData));
+    const [isCancelling, setIsCancelling] = useState(false);
+    const [cancellationError, setCancellationError] = useState('');
+
+    useEffect(() => {
+        setCallDataState(getCallObject(callData));
+    }, [rawCallData]);
+
+    const callId = callDataState?.callId || callDataState?.id;
+    const ringDeadline = parseRingDeadline(callDataState?.ringDeadline);
+    const rawServerCallState = callDataState?.state || callDataState?.status;
+    const serverCallState = typeof rawServerCallState === 'string' && rawServerCallState.trim()
+        ? rawServerCallState.trim().toUpperCase()
+        : 'UNKNOWN';
+    const isRinging = ACTIVE_RING_STATUSES.has(serverCallState);
+    const isActiveCall = ACTIVE_CALL_STATUSES.has(serverCallState);
+    const isEndedCall = ENDED_CALL_STATUSES.has(serverCallState);
+    const canCancel = ['CREATED', 'QUEUED', 'RINGING'].includes(serverCallState);
+
+    const [remainingSeconds, setRemainingSeconds] = useState(() =>
+        ringDeadline !== null
+            ? Math.max(0, Math.ceil((ringDeadline - Date.now()) / 1000))
+            : 0
+    );
+
+    useEffect(() => {
+        const socket = getSignalingSocket();
+
+        if (!socket || callId == null) return undefined;
+
+        const handleCallAccepted = (data) => {
+            const acceptedCall = getCallObject(data);
+            if (String(getCallId(data)) !== String(callId)) return;
+            if (!acceptedCall) return;
+
+            console.log('Call accepted:', data);
+            setCallDataState((previous) =>
+                previous
+                    ? { ...previous, ...acceptedCall, state: acceptedCall?.state || 'ACCEPTED' }
+                    : { ...acceptedCall, state: acceptedCall?.state || 'ACCEPTED' }
+            );
+        };
+
+        const handleCallUpdated = (data) => {
+            const updatedCall = getCallObject(data);
+            if (String(getCallId(data)) !== String(callId)) return;
+            if (!updatedCall) return;
+
+            console.log('Call updated:', data);
+            setCallDataState((previous) =>
+                previous ? { ...previous, ...updatedCall } : updatedCall
+            );
+        };
+
+        const handleCallEnded = (data) => {
+            const endedCall = getCallObject(data);
+            if (String(getCallId(data)) !== String(callId)) return;
+            if (!endedCall) return;
+
+            console.log('Call ended:', data);
+            setCallDataState((previous) =>
+                previous
+                    ? { ...previous, ...endedCall, state: endedCall?.state || 'ENDED' }
+                    : { ...endedCall, state: endedCall?.state || 'ENDED' }
+            );
+        };
+
+        const handleCallError = (data) => {
+            const errorCall = getCallObject(data);
+            const errorCallId =
+                getCallId(data) ??
+                data?.error?.callId ??
+                data?.error?.data?.callId ??
+                null;
+
+            if (errorCallId == null) return;
+            if (String(errorCallId) !== String(callId)) return;
+
+            console.log('Call error:', data);
+
+            if (
+                errorCall &&
+                typeof errorCall === 'object' &&
+                (errorCall.callId || errorCall.id || errorCall.state)
+            ) {
+                setCallDataState((previous) =>
+                    previous ? { ...previous, ...errorCall } : errorCall
+                );
+            }
+        };
+
+        socket.on('call:accepted', handleCallAccepted);
+        socket.on('call:updated', handleCallUpdated);
+        socket.on('call:ended', handleCallEnded);
+        socket.on('call:error', handleCallError);
+
+        return () => {
+            socket.off('call:accepted', handleCallAccepted);
+            socket.off('call:updated', handleCallUpdated);
+            socket.off('call:ended', handleCallEnded);
+            socket.off('call:error', handleCallError);
+        };
+    }, [callId]);
+
+    useEffect(() => {
+        if (ringDeadline === null) {
+            setRemainingSeconds(0);
+            return undefined;
+        }
+
+        const updateCountdown = () => {
+            setRemainingSeconds(
+                Math.max(0, Math.ceil((ringDeadline - Date.now()) / 1000))
+            );
+        };
+
+        updateCountdown();
+        const timer = setInterval(updateCountdown, 1000);
+
+        return () => clearInterval(timer);
+    }, [ringDeadline]);
+
+    const handleCancelPress = async () => {
+        if (!canCancel || isCancelling || callId == null) return;
+
+        const socket = getSignalingSocket();
+        if (!socket) {
+            setCancellationError('Signaling server is not connected.');
+            return;
+        }
+
+        setCancellationError('');
+        setIsCancelling(true);
+
+        try {
+            const result = await signalingRequest(
+                socket,
+                'call:cancel',
+                {
+                    requestId: uuidv4(),
+                    callId,
+                }
+            );
+
+            const cancelledCall = getCallObject(result);
+            const returnedCallId = getCallId(result);
+
+            setCallDataState((previous) => {
+                if (cancelledCall && (
+                    returnedCallId == null ||
+                    String(returnedCallId) === String(callId)
+                )) {
+                    const returnedState =
+                        cancelledCall?.state ||
+                        cancelledCall?.status ||
+                        'CANCELLED';
+
+                    return {
+                        ...(previous || {}),
+                        ...cancelledCall,
+                        state: String(returnedState).toUpperCase(),
+                    };
+                }
+
+                return {
+                    ...(previous || {}),
+                    state: 'CANCELLED',
+                };
+            });
+
+            if (typeof onCancelCall === 'function') {
+                onCancelCall();
+            } else if (router.canGoBack()) {
+                router.back();
+            }
+        } catch (error) {
+            setCancellationError(
+                error?.response?.data?.message ||
+                error?.message ||
+                'Unable to cancel the call. Please try again.'
+            );
+        } finally {
+            setIsCancelling(false);
+        }
+    };
+
+    return { callDataState, isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress, };
+};
+
+export default useActiveCall;
