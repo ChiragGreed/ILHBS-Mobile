@@ -48,7 +48,8 @@
           "microphonePermission": false
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "@config-plugins/react-native-webrtc"
     ],
     "experiments": {
       "typedRoutes": true,

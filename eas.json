@@ -12,6 +12,14 @@
         },
         "production": {
             "autoIncrement": true
+        },
+        "development": {
+            "developmentClient": true,
+            "distribution": "internal",
+            "android": {
+                "buildType": "apk",
+                "applicationArchivePath": "build/ILHBS.apk"
+            }
         }
     }
 }

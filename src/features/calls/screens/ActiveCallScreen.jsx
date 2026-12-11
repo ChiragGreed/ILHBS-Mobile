@@ -1,6 +1,7 @@
+import 'react-native-get-random-values';
+import { RTCView } from 'react-native-webrtc';
 import { Animated, Image, SafeAreaView, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import 'react-native-get-random-values';
 import { COLORS, styles } from './styles/ActiveCallScreen';
 import { PhoneCallIcon, PhoneOffIcon } from './styles/ActiveCallScreen';
 import useActiveCall, { getCallObject } from '../hooks/useActiveCall';
@@ -43,7 +44,7 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
         params.callerName ||
         'AC';
 
-    const { isCancelling, cancellationError, remainingSeconds, mediaPermissionError, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress } = useActiveCall({ callData, rawCallData, onCancelCall, router });
+    const { isCancelling, cancellationError, remainingSeconds, mediaPermissionError, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress, localStream, remoteStream, connectionStatus, webRTCError } = useActiveCall({ callData, rawCallData, onCancelCall, router });
 
     const { dot1Anim, dot2Anim, dot3Anim, pulseScale, pulseOpacity, getDotStyle } = useActiveCallAnimation(isRinging);
 
@@ -136,6 +137,60 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                             {isEndedCall ? 'Outcall ended' : isActiveCall ? 'Outcall active' : 'Outcall status'}
                         </Text>
                     </View>
+
+                    {/* ── Active call stream card ── */}
+
+                    {isActiveCall && (
+                        <View style={{ width: '100%', gap: 12, marginBottom: 20 }}>
+                            {remoteStream ? (
+                                <RTCView
+                                    streamURL={remoteStream.toURL()}
+                                    style={{
+                                        width: '100%',
+                                        height: 260,
+                                        backgroundColor: '#111',
+                                        borderRadius: 16,
+                                    }}
+                                    objectFit="cover"
+                                />
+                            ) : (
+                                <View
+                                    style={{
+                                        height: 260,
+                                        backgroundColor: '#111',
+                                        borderRadius: 16,
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}
+                                >
+                                    <Text style={{ color: '#fff' }}>
+                                        {connectionStatus === 'failed'
+                                            ? 'Connection failed'
+                                            : 'Connecting to receiver...'}
+                                    </Text>
+                                </View>
+                            )}
+
+                            {localStream && (
+                                <RTCView
+                                    streamURL={localStream.toURL()}
+                                    style={{
+                                        width: 110,
+                                        height: 145,
+                                        backgroundColor: '#333',
+                                        borderRadius: 12,
+                                        alignSelf: 'flex-end',
+                                    }}
+                                    objectFit="cover"
+                                    mirror
+                                />
+                            )}
+
+                            {webRTCError ? (
+                                <Text style={{ color: 'red' }}>{webRTCError}</Text>
+                            ) : null}
+                        </View>
+                    )}
 
                     {/* ── Call Waiting Stage Card ── */}
                     <View

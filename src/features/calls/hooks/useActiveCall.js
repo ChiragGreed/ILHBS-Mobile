@@ -3,6 +3,8 @@ import { getSignalingSocket } from '../services/signalingService';
 import { signalingRequest } from '../utils/signalingRequest';
 import { useEffect, useRef, useState } from 'react';
 import { useMediaPermissions } from './useMediaPermissions';
+import { captureCallMedia, stopMediaStream } from '../services/mediaCaptureService';
+import { WebRTCSession } from '../services/webrtcSessionService';
 
 const ACTIVE_RING_STATUSES = new Set(['CREATED', 'QUEUED', 'RINGING']);
 const ACTIVE_CALL_STATUSES = new Set(['CREATED', 'QUEUED', 'RINGING', 'ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING']);
@@ -46,6 +48,14 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
     const [isCancelling, setIsCancelling] = useState(false);
     const [cancellationError, setCancellationError] = useState('');
 
+    const webRTCSessionRef = useRef(null);
+    const localStreamRef = useRef(null);
+
+    const [localStream, setLocalStream] = useState(null);
+    const [remoteStream, setRemoteStream] = useState(null);
+    const [connectionStatus, setConnectionStatus] = useState('idle');
+    const [webRTCError, setWebRTCError] = useState('');
+
     useEffect(() => {
         setCallDataState(getCallObject(callData));
     }, [rawCallData]);
@@ -72,16 +82,27 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
 
         if (!socket || callId == null) return undefined;
 
+        let effectActive = true;
+
         const handleCallAccepted = async (data) => {
             const acceptedCall = getCallObject(data);
+
             if (String(getCallId(data)) !== String(callId)) return;
             if (!acceptedCall) return;
 
+            setCallDataState((previous) => ({
+                ...(previous || {}),
+                ...acceptedCall,
+                state: acceptedCall.state || 'ACCEPTED',
+            }));
 
-            if (!permissionRequestStarted.current) {
-                permissionRequestStarted.current = true;
+            if (permissionRequestStarted.current) return;
+            permissionRequestStarted.current = true;
 
+            try {
                 const result = await requestPermissions();
+
+                if (!effectActive) return;
 
                 if (!result || !result.allGranted) {
                     setMediaPermissionError(getPermissionError(result));
@@ -89,14 +110,39 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
                 }
 
                 setMediaPermissionError('');
-            }
 
-            console.log('Call accepted:', data);
-            setCallDataState((previous) =>
-                previous
-                    ? { ...previous, ...acceptedCall, state: acceptedCall?.state || 'ACCEPTED' }
-                    : { ...acceptedCall, state: acceptedCall?.state || 'ACCEPTED' }
-            );
+                const stream = await captureCallMedia();
+
+                if (!effectActive) {
+                    stopMediaStream(stream);
+                    return;
+                }
+
+                localStreamRef.current = stream;
+                setLocalStream(stream);
+
+                const session = new WebRTCSession({
+                    socket,
+                    call: acceptedCall,
+                    polite: data.polite,
+                    onRemoteStream: setRemoteStream,
+                    onStatus: setConnectionStatus,
+                    onError: setWebRTCError,
+                });
+
+                webRTCSessionRef.current = session;
+
+                await session.start(stream);
+
+            } catch (error) {
+                if (!effectActive) return;
+
+                console.error('Unable to start caller media:', error);
+                setWebRTCError(
+                    error?.message || 'Unable to start the audio/video call.'
+                );
+                setConnectionStatus('failed');
+            }
         };
 
         const handleCallUpdated = (data) => {
@@ -121,6 +167,7 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
                     ? { ...previous, ...endedCall, state: endedCall?.state || 'ENDED' }
                     : { ...endedCall, state: endedCall?.state || 'ENDED' }
             );
+            cleanupMediaSession();
         };
 
         const handleCallError = (data) => {
@@ -153,10 +200,14 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
         socket.on('call:error', handleCallError);
 
         return () => {
+            effectActive = false;
+
             socket.off('call:accepted', handleCallAccepted);
             socket.off('call:updated', handleCallUpdated);
             socket.off('call:ended', handleCallEnded);
             socket.off('call:error', handleCallError);
+
+            cleanupMediaSession();
         };
     }, [callId]);
 
@@ -264,7 +315,19 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
         return `${missingPermissions[0]} access is required to start this video call. Please enable ${missingPermissions[0]} permission in your device settings and try again.`;
     };
 
-    return { callDataState, isCancelling, cancellationError, mediaPermissionError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, handleCancelPress, getPermissionError };
+    const cleanupMediaSession = () => {
+        webRTCSessionRef.current?.close();
+        webRTCSessionRef.current = null;
+
+        stopMediaStream(localStreamRef.current);
+        localStreamRef.current = null;
+
+        setLocalStream(null);
+        setRemoteStream(null);
+        setConnectionStatus('idle');
+    };
+
+    return { callDataState, isCancelling, cancellationError, mediaPermissionError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, localStream, remoteStream, connectionStatus, webRTCError, handleCancelPress, getPermissionError };
 };
 
 export default useActiveCall;
