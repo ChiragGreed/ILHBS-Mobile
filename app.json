@@ -8,7 +8,8 @@
     "scheme": "ilhbsmobile",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bitcode": false
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +23,23 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CAMERA",
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WAKE_LOCK",
+        "android.permission.BLUETOOTH",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CAMERA",
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WAKE_LOCK",
+        "android.permission.BLUETOOTH"
       ],
       "package": "com.chiraggreed.ILHBSMobile"
     },
@@ -44,7 +61,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow ILHBS Mobile to access photos for baggage documentation.",
-          "cameraPermission": "Allow ILHBS Mobile to use the camera to capture baggage documentation.",
+          "cameraPermission": "Allow ILHBS Mobile to use the camera to capture baggage documentation."
         }
       ],
       "expo-audio",
@@ -63,6 +80,12 @@
       "eas": {
         "projectId": "c6bcc950-bf02-4505-94aa-73da1d9ba756"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c6bcc950-bf02-4505-94aa-73da1d9ba756"
     }
   }
 }

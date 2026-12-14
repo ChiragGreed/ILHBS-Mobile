@@ -1,25 +1,28 @@
 {
-    "cli": {
-        "version": ">= 16.0.0",
-        "appVersionSource": "remote"
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "preview"
     },
-    "build": {
-        "preview": {
-            "distribution": "internal",
-            "android": {
-                "buildType": "apk"
-            }
-        },
-        "production": {
-            "autoIncrement": true
-        },
-        "development": {
-            "developmentClient": true,
-            "distribution": "internal",
-            "android": {
-                "buildType": "apk",
-                "applicationArchivePath": "build/ILHBS.apk"
-            }
-        }
+    "production": {
+      "autoIncrement": true,
+      "channel": "production"
+    },
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "channel": "development",
+      "android": {
+        "buildType": "apk",
+        "applicationArchivePath": "build/ILHBS.apk"
+      }
     }
+  }
 }
