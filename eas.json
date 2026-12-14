@@ -20,8 +20,7 @@
       "distribution": "internal",
       "channel": "development",
       "android": {
-        "buildType": "apk",
-        "applicationArchivePath": "build/ILHBS.apk"
+        "buildType": "apk"
       }
     }
   }

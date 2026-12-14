@@ -1,31 +1,20 @@
 import 'react-native-get-random-values';
 import { useEffect, useRef, useState } from 'react';
-import { RTCView } from 'react-native-webrtc';
-import { Animated, Image, Modal, SafeAreaView, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView, ScrollView, StatusBar, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
     COLORS,
-    CameraIcon,
-    CameraOffIcon,
-    FlipCameraIcon,
-    MaximizeIcon,
-    MicIcon,
-    MicOffIcon,
-    MinimizeIcon,
-    PhoneCallIcon,
-    PhoneOffIcon,
     styles,
 } from './styles/ActiveCallScreen';
 import useActiveCall, { getCallObject } from '../hooks/useActiveCall';
 import useActiveCallAnimation from '../hooks/useActiveCallAnimation';
+import ActiveCallHeader from '../components/ActiveCallHeader';
+import CallContextBar from '../components/CallContextBar';
+import WaitingCallStage from '../components/WaitingCallStage';
+import CallSummaryCard from '../components/CallSummaryCard';
+import { ActiveVideoCall, FullscreenVideoModal } from '../components/VideoCallStage';
 
 const CALL_STARTED_STATUSES = ['ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING'];
-
-const formatCallDuration = (totalSeconds) => {
-    const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
-    const secs = String(totalSeconds % 60).padStart(2, '0');
-    return `${mins}:${secs}`;
-};
 
 const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNameProp, callData: callDataProp, connectionLabel = 'Live connection', onCancelCall }) => {
     const router = useRouter();
@@ -235,325 +224,77 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                 ? `VR call status: ${serverCallState}`
                 : 'Request saved. Calling the Inline receiver.');
 
-    const renderVideoStageContent = (fullscreen = false) => (
-        <TouchableOpacity
-            activeOpacity={1}
-            onPress={handleToggleControls}
-            style={fullscreen ? styles.videoStagePressableFullscreen : styles.videoStagePressable}
-            accessibilityLabel="Active video call stage, tap to toggle controls"
-        >
-            {remoteStream ? (
-                <RTCView
-                    streamURL={remoteStream.toURL()}
-                    style={styles.remoteVideoView}
-                    objectFit="cover"
-                    zOrder={0}
-                />
-            ) : (
-                <View style={styles.videoPlaceholder}>
-                    <View style={styles.videoPlaceholderDot} />
-                    <Text style={styles.videoPlaceholderTitle}>
-                        {connectionStatus === 'failed'
-                            ? 'Receiver video unavailable'
-                            : 'Connecting receiver stream...'}
-                    </Text>
-                    <Text style={styles.videoPlaceholderSub}>
-                        Waiting for media from Inline receiver
-                    </Text>
-                </View>
-            )}
-
-            <View pointerEvents="none" style={styles.videoTopScrim} />
-            <View pointerEvents="none" style={styles.videoBottomScrim} />
-
-            {/* Top Overlay: Receiver Label + Maximize/Minimize Toggle */}
-            <View style={styles.stageTopOverlay}>
-                <View style={styles.receiverBadge}>
-                    <View style={styles.receiverDot} />
-                    <Text style={styles.receiverBadgeText}>Inline receiver</Text>
-                </View>
-
-                <TouchableOpacity
-                    style={styles.maximizeButton}
-                    onPress={handleToggleFullscreen}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityLabel={fullscreen ? 'Exit fullscreen video' : 'Expand video fullscreen'}
-                >
-                    {fullscreen ? <MinimizeIcon /> : <MaximizeIcon />}
-                </TouchableOpacity>
-            </View>
-
-            {webRTCError ? (
-                <View pointerEvents="none" style={styles.webRTCErrorBanner}>
-                    <Text style={styles.webRTCErrorText} numberOfLines={2}>
-                        {webRTCError}
-                    </Text>
-                </View>
-            ) : null}
-
-            {/* Bottom-Right Caller PiP */}
-            <View
-                pointerEvents="none"
-                style={[styles.callerPip, !controlsVisible && styles.callerPipControlsHidden]}
-            >
-                {localStream && !isCameraOff ? (
-                    <RTCView
-                        streamURL={localStream.toURL()}
-                        style={styles.callerPipVideo}
-                        objectFit="cover"
-                        mirror
-                        zOrder={fullscreen ? 2 : 1}
-                    />
-                ) : (
-                    <View style={styles.callerPipPlaceholder}>
-                        <CameraOffIcon color={COLORS.textPlaceholder} size={16} />
-                        <Text style={styles.callerPipPlaceholderText}>
-                            {isCameraOff ? 'Camera off' : 'No video'}
-                        </Text>
-                    </View>
-                )}
-
-                <View style={styles.callerPipLabelBar}>
-                    <Text style={styles.callerPipLabelText}>You</Text>
-                    {isMicMuted ? <MicOffIcon color={COLORS.dockMutedIcon} size={11} /> : null}
-                </View>
-            </View>
-
-            {/* Floating Call Controls Dock */}
-            {controlsVisible ? (
-                <View style={styles.controlsDockWrapper}>
-                    <View style={styles.controlsDock}>
-                        <TouchableOpacity
-                            style={[styles.dockButton, isMicMuted && styles.dockButtonMuted]}
-                            onPress={handleToggleMic}
-                            activeOpacity={0.8}
-                            accessibilityRole="button"
-                            accessibilityLabel={isMicMuted ? 'Unmute microphone' : 'Mute microphone'}
-                        >
-                            {isMicMuted ? <MicOffIcon /> : <MicIcon />}
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[styles.dockButton, isCameraOff && styles.dockButtonMuted]}
-                            onPress={handleToggleCamera}
-                            activeOpacity={0.8}
-                            accessibilityRole="button"
-                            accessibilityLabel={isCameraOff ? 'Turn camera on' : 'Turn camera off'}
-                        >
-                            {isCameraOff ? <CameraOffIcon /> : <CameraIcon />}
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.dockButton}
-                            onPress={handleFlipCamera}
-                            activeOpacity={0.8}
-                            accessibilityRole="button"
-                            accessibilityLabel="Switch camera"
-                        >
-                            <FlipCameraIcon />
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.dockEndCallButton}
-                            onPress={handleEndCallPress}
-                            activeOpacity={0.85}
-                            accessibilityRole="button"
-                            accessibilityLabel="End call"
-                        >
-                            <PhoneOffIcon color={COLORS.white} size={18} />
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            ) : null}
-        </TouchableOpacity>
-    );
+    const videoStageProps = {
+        remoteStream,
+        localStream,
+        connectionStatus,
+        webRTCError,
+        isCameraOff,
+        isMicMuted,
+        controlsVisible,
+        onToggleControls: handleToggleControls,
+        onToggleFullscreen: handleToggleFullscreen,
+        onToggleMic: handleToggleMic,
+        onToggleCamera: handleToggleCamera,
+        onFlipCamera: handleFlipCamera,
+        onEndCallPress: handleEndCallPress,
+    };
 
     return (
         <SafeAreaView style={styles.safeArea}>
             <StatusBar barStyle="dark-content" backgroundColor={COLORS.headerBg} translucent />
+            <ActiveCallHeader connectionLabel={connectionLabel} />
 
-            {/* ── Top Header Bar (matches other screens, keeps Live connection pill) ── */}
-            <View style={styles.topBar}>
-                <Image
-                    source={require('@/assets/images/dial-logo.png')}
-                    style={styles.brandLogo}
-                    resizeMode="contain"
-                    accessibilityLabel="Delhi Indira Gandhi International Airport"
-                />
-
-                <View
-                    style={styles.liveConnectionPill}
-                    accessibilityRole="text"
-                    accessibilityLabel={connectionLabel}
-                >
-                    <View style={styles.liveConnectionDot} />
-                    <Text style={styles.liveConnectionText} numberOfLines={1}>
-                        {connectionLabel}
-                    </Text>
-                </View>
-            </View>
-
-            {/* ── Main Content ── */}
             <View style={styles.contentLayer}>
                 <ScrollView
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* ── Context Bar ── */}
-                    <View style={styles.contextBar}>
-                        <View style={styles.contextLeft}>
-                            <Text style={styles.contextAppLabel}>VR APP</Text>
-                            <Text style={styles.contextSeparator} accessible={false}>
-                                •
-                            </Text>
-                            <Text style={styles.contextCallerLabel}>Caller: {resolvedCaller}</Text>
-                        </View>
-                        {isCallStarted ? (
-                            <Text style={styles.callDurationText}>
-                                {formatCallDuration(callDurationSeconds)}
-                            </Text>
-                        ) : (
-                            <Text style={styles.contextStateLabel}>
-                                {isEndedCall ? 'Outcall ended' : 'Outcall status'}
-                            </Text>
-                        )}
-                    </View>
+                    <CallContextBar
+                        resolvedCaller={resolvedCaller}
+                        isCallStarted={isCallStarted}
+                        callDurationSeconds={callDurationSeconds}
+                        isEndedCall={isEndedCall}
+                    />
 
-                    {/* ── Stage Card (Waiting before accept → Streaming video after accept) ── */}
                     {isCallStarted ? (
-                        <View
-                            style={styles.videoStageCard}
-                            accessibilityLabel="Active video call stream"
-                        >
-                            {renderVideoStageContent(false)}
-                        </View>
+                        <ActiveVideoCall {...videoStageProps} />
                     ) : (
-                        <View
-                            style={styles.stageCard}
-                            accessibilityLabel="Call waiting status"
-                        >
-                        {/* Animated Phone Badge */}
-                        <View style={styles.phoneBadgeWrapper}>
-                            {isRinging ? (
-                                <Animated.View
-                                    pointerEvents="none"
-                                    style={[
-                                        styles.pulseRing,
-                                        {
-                                            opacity: pulseOpacity,
-                                            transform: [{ scale: pulseScale }],
-                                        },
-                                    ]}
-                                />
-                            ) : null}
-
-                            <View style={styles.phoneCircle}>
-                                <PhoneCallIcon
-                                    color={isRinging ? COLORS.callAmber : COLORS.textPlaceholder}
-                                    size={30}
-                                />
-                            </View>
-                        </View>
-
-                        {/* Status Copy */}
-                        <View style={styles.stageTextGroup}>
-                            <Text style={styles.stageTitle}>{stageTitle}</Text>
-                            <Text style={styles.stageSubtitle}>{stageSubtitle}</Text>
-                        </View>
-
-                        {/* Countdown Pill & Waiting Dots */}
-                        <View style={styles.countdownSection}>
-                            <View style={styles.countdownPill}>
-                                <Text style={styles.countdownText}>{countdownLabel}</Text>
-                            </View>
-
-                            {isRinging ? (
-                                <View style={styles.waitingDotsRow} accessibilityElementsHidden>
-                                    <Animated.View style={[styles.waitingDot, styles.waitingDotAccent, getDotStyle(dot1Anim)]} />
-                                    <Animated.View style={[styles.waitingDot, styles.waitingDotMuted, getDotStyle(dot2Anim)]} />
-                                    <Animated.View style={[styles.waitingDot, styles.waitingDotMuted, getDotStyle(dot3Anim)]} />
-                                </View>
-                            ) : null}
-                        </View>
-                        </View>
+                        <WaitingCallStage
+                            isRinging={isRinging}
+                            pulseOpacity={pulseOpacity}
+                            pulseScale={pulseScale}
+                            stageTitle={stageTitle}
+                            stageSubtitle={stageSubtitle}
+                            countdownLabel={countdownLabel}
+                            getDotStyle={getDotStyle}
+                            dot1Anim={dot1Anim}
+                            dot2Anim={dot2Anim}
+                            dot3Anim={dot3Anim}
+                        />
                     )}
 
-                    {/* ── Bottom Caller Status & Cancel / End Call Action Card ── */}
-                    <View style={[styles.card, styles.detailsActionCard]}>
-                        <View style={styles.callSummaryRow}>
-                            <View style={styles.callSummaryLeft}>
-                                <Text style={styles.callSummaryTitle}>{summaryTitle}</Text>
-                                <Text style={styles.callSummaryBagTag} numberOfLines={1}>
-                                    Bag tag: {resolvedBagTag}
-                                </Text>
-                            </View>
+                    <CallSummaryCard
+                        isCallStarted={isCallStarted}
+                        isEndedCall={isEndedCall}
+                        summaryTitle={summaryTitle}
+                        resolvedBagTag={resolvedBagTag}
+                        activeStatusLabel={activeStatusLabel}
+                        statusBadgeText={statusBadgeText}
+                        isCancelling={isCancelling}
+                        canCancel={canCancel}
+                        handleCancelPress={handleCancelPress}
+                        handleEndCallPress={handleEndCallPress}
+                    />
 
-                            <View
-                                style={[
-                                    styles.statusBadge,
-                                    isCallStarted && styles.statusBadgeConnected,
-                                    !isCallStarted && isEndedCall && styles.statusBadgeEnded,
-                                ]}
-                            >
-                                <Text
-                                    style={[
-                                        styles.statusBadgeText,
-                                        isCallStarted && styles.statusBadgeTextConnected,
-                                        !isCallStarted && isEndedCall && styles.statusBadgeTextEnded,
-                                    ]}
-                                >
-                                    {isCallStarted ? activeStatusLabel : statusBadgeText}
-                                </Text>
-                            </View>
-                        </View>
-
-                        {isCallStarted ? (
-                            <TouchableOpacity
-                                style={styles.endCallButton}
-                                onPress={handleEndCallPress}
-                                activeOpacity={0.8}
-                                accessibilityRole="button"
-                                accessibilityLabel="End call"
-                            >
-                                <PhoneOffIcon color={COLORS.errorText} size={17} />
-                                <Text style={styles.endCallButtonText}>End call</Text>
-                            </TouchableOpacity>
-                        ) : (
-                            <TouchableOpacity
-                                style={[
-                                    styles.cancelButton,
-                                    (!canCancel || isCancelling) && styles.cancelButtonDisabled,
-                                ]}
-                                onPress={handleCancelPress}
-                                disabled={!canCancel || isCancelling}
-                                activeOpacity={0.8}
-                                accessibilityRole="button"
-                                accessibilityLabel="Cancel call"
-                            >
-                                <PhoneOffIcon color={COLORS.errorText} size={17} />
-                                <Text style={styles.cancelButtonText}>
-                                    {isCancelling ? 'Cancelling...' : 'Cancel call'}
-                                </Text>
-                            </TouchableOpacity>
-                        )}
-                    </View>
-
-                    {/* ── Bottom Request Saved / Active Notice ── */}
                     <Text style={styles.footerNotice}>{footerNotice}</Text>
 
-                    <Modal
+                    <FullscreenVideoModal
                         visible={isCallStarted && isFullscreen}
-                        animationType="fade"
                         onRequestClose={handleToggleFullscreen}
-                    >
-                        <SafeAreaView style={styles.fullscreenModalSafe}>
-                            <View style={styles.videoStageFullscreen}>
-                                {renderVideoStageContent(true)}
-                            </View>
-                        </SafeAreaView>
-                    </Modal>
-                </ScrollView>
+                        {...videoStageProps}
+                    />
+                 </ScrollView>
             </View>
         </SafeAreaView>
     );
