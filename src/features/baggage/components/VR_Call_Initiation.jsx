@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { styles, COLORS, CheckCircleIcon, PhoneCallIcon, UploadIcon, CheckIcon, CloseIcon, WarningIcon, LogoutIcon } from '../screens/BaggageScan/styles/style';
 import useBaggage from '../hooks/useBaggage';
 import { initiateCall } from '../../calls/services/initiateCall';
+import { useMediaPermissions } from '../../calls/hooks/useMediaPermissions';
 
 const STEPS = [
     { number: 1, label: 'Bag tag' },
@@ -24,6 +25,7 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
     const [formError, setFormError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [formSaved, setFormSaved] = useState(false);
+    const { requestPermissions } = useMediaPermissions();
 
     const [isInitiatingCall, setIsInitiatingCall] = useState(false);
     const [callInitiated, setCallInitiated] = useState(false);
@@ -64,6 +66,32 @@ const VR_Call_Initiation = ({ bagDetails, onBack, onPickBagTagFile, onPickBoardi
         setIsInitiatingCall(true);
 
         try {
+            const permissionResult = await requestPermissions();
+
+            if (!permissionResult || !permissionResult.allGranted) {
+                if (!permissionResult) {
+                    setCallError(
+                        'Unable to request camera and microphone permissions. Please check your device settings.'
+                    );
+                } else {
+                    const missingPermissions = [];
+
+                    if (!permissionResult.cameraGranted) {
+                        missingPermissions.push('camera');
+                    }
+
+                    if (!permissionResult.microphoneGranted) {
+                        missingPermissions.push('microphone');
+                    }
+
+                    setCallError(
+                        `${missingPermissions.join(' and ')} permission is required. Please enable it in your device settings and try again.`
+                    );
+                }
+
+                return;
+            }
+
             const result = await initiateCall(bagDetails);
 
             setCallInitiated(true);

@@ -50,7 +50,7 @@ export class WebRTCSession {
 
     async getIceConfiguration() {
         try {
-            const { data } = await axios.get(`/${this.call.callId}/ice`, { withCredentials: true });
+            const { data } = await api.get(`/${this.call.callId}/ice`);
 
             if (!Array.isArray(data.iceServers)) {
                 throw new Error('Invalid ICE server configuration.');

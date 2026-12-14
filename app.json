@@ -45,7 +45,6 @@
         {
           "photosPermission": "Allow ILHBS Mobile to access photos for baggage documentation.",
           "cameraPermission": "Allow ILHBS Mobile to use the camera to capture baggage documentation.",
-          "microphonePermission": false
         }
       ],
       "expo-audio",

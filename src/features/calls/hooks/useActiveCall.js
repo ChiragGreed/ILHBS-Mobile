@@ -2,7 +2,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { getSignalingSocket } from '../services/signalingService';
 import { signalingRequest } from '../utils/signalingRequest';
 import { useEffect, useRef, useState } from 'react';
-import { useMediaPermissions } from './useMediaPermissions';
 import { captureCallMedia, stopMediaStream } from '../services/mediaCaptureService';
 import { WebRTCSession } from '../services/webrtcSessionService';
 
@@ -41,15 +40,13 @@ const parseRingDeadline = (value) => {
 };
 
 const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
-    const { requestPermissions } = useMediaPermissions();
-    const permissionRequestStarted = useRef(false);
-    const [mediaPermissionError, setMediaPermissionError] = useState('');
     const [callDataState, setCallDataState] = useState(getCallObject(callData));
     const [isCancelling, setIsCancelling] = useState(false);
     const [cancellationError, setCancellationError] = useState('');
 
     const webRTCSessionRef = useRef(null);
     const localStreamRef = useRef(null);
+    const mediaStartStarted = useRef(false);
 
     const [localStream, setLocalStream] = useState(null);
     const [remoteStream, setRemoteStream] = useState(null);
@@ -96,22 +93,16 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
                 state: acceptedCall.state || 'ACCEPTED',
             }));
 
-            if (permissionRequestStarted.current) return;
-            permissionRequestStarted.current = true;
+            if (mediaStartStarted.current) return;
+            mediaStartStarted.current = true;
 
             try {
-                const result = await requestPermissions();
+                const stream = await captureCallMedia();
 
-                if (!effectActive) return;
-
-                if (!result || !result.allGranted) {
-                    setMediaPermissionError(getPermissionError(result));
+                if (!effectActive) {
+                    stopMediaStream(stream);
                     return;
                 }
-
-                setMediaPermissionError('');
-
-                const stream = await captureCallMedia();
 
                 if (!effectActive) {
                     stopMediaStream(stream);
@@ -327,7 +318,7 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
         setConnectionStatus('idle');
     };
 
-    return { callDataState, isCancelling, cancellationError, mediaPermissionError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, localStream, remoteStream, connectionStatus, webRTCError, handleCancelPress, getPermissionError };
+    return { callDataState, isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, localStream, remoteStream, connectionStatus, webRTCError, handleCancelPress, getPermissionError };
 };
 
 export default useActiveCall;
