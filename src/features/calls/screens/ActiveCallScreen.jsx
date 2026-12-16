@@ -163,8 +163,10 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
 
         if (typeof onCancelCall === 'function') {
             onCancelCall();
+        } else if (router?.canGoBack?.()) {
+            router.back();
         } else {
-            router?.back?.();
+            router.replace('/baggage-scan');
         }
     };
 
