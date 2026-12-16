@@ -53,7 +53,7 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
         params.callerName ||
         'AC';
 
-    const { isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isEndedCall, canCancel, handleCancelPress, localStream, remoteStream, connectionStatus, webRTCError } = useActiveCall({ callData, rawCallData, onCancelCall, router });
+    const { isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isEndedCall, canCancel, handleCancelPress, localStream, remoteStream, connectionStatus, webRTCError, handleEndCallRequest } = useActiveCall({ callData, rawCallData, onCancelCall, router });
 
     const { dot1Anim, dot2Anim, dot3Anim, pulseScale, pulseOpacity, getDotStyle } = useActiveCallAnimation(isRinging);
 
@@ -147,15 +147,18 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
         scheduleControlsHide();
     };
 
-    const handleEndCallPress = () => {
+    const handleEndCallPress = async () => {
+        // Before receiver acceptance, use the existing cancellation flow.
         if (canCancel) {
-            handleCancelPress();
+            await handleCancelPress();
             return;
         }
 
-        localStream?.getTracks?.().forEach((track) => {
-            track.stop?.();
-        });
+        // After acceptance, send call:end to the backend.
+        const ended = await handleEndCallRequest();
+
+        if (!ended) return;
+
         setIsFullscreen(false);
 
         if (typeof onCancelCall === 'function') {
@@ -294,7 +297,7 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                         onRequestClose={handleToggleFullscreen}
                         {...videoStageProps}
                     />
-                 </ScrollView>
+                </ScrollView>
             </View>
         </SafeAreaView>
     );

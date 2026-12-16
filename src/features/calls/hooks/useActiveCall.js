@@ -43,6 +43,7 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
     const [callDataState, setCallDataState] = useState(getCallObject(callData));
     const [isCancelling, setIsCancelling] = useState(false);
     const [cancellationError, setCancellationError] = useState('');
+    const [isEnding, setIsEnding] = useState(false);
 
     const webRTCSessionRef = useRef(null);
     const localStreamRef = useRef(null);
@@ -318,7 +319,59 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
         setConnectionStatus('idle');
     };
 
-    return { callDataState, isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, localStream, remoteStream, connectionStatus, webRTCError, handleCancelPress, getPermissionError };
+    const handleEndCallRequest = async () => {
+        const acceptedStates = [
+            'ACCEPTED',
+            'CONNECTING',
+            'CONNECTED',
+            'RECONNECTING',
+        ];
+
+        if (
+            !acceptedStates.includes(serverCallState) ||
+            isEnding ||
+            callId == null
+        ) {
+            return false;
+        }
+
+        const socket = getSignalingSocket();
+
+        if (!socket?.connected) {
+            setCancellationError('Signaling server is disconnected.');
+            return false;
+        }
+
+        setCancellationError('');
+        setIsEnding(true);
+
+        try {
+            await signalingRequest(socket, 'call:end', {
+                requestId: uuidv4(),
+                callId,
+            });
+
+            setCallDataState((previous) => ({
+                ...(previous || {}),
+                callId,
+                state: 'ENDED',
+            }));
+
+            cleanupMediaSession();
+
+            return true;
+        } catch (error) {
+            setCancellationError(
+                error?.message || 'Unable to end the call. Please try again.'
+            );
+
+            return false;
+        } finally {
+            setIsEnding(false);
+        }
+    };
+
+    return { callDataState, isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isActiveCall, isEndedCall, canCancel, localStream, remoteStream, connectionStatus, webRTCError, handleCancelPress, getPermissionError, handleEndCallRequest };
 };
 
 export default useActiveCall;

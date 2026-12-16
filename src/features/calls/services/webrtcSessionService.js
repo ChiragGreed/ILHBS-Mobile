@@ -83,6 +83,15 @@ export class WebRTCSession {
             pc.ontrack = (event) => {
                 if (this.disposed) return;
 
+                const stream = event.streams?.[0];
+
+                if (stream) {
+                    this.remoteStream = stream;
+                    this.onRemoteStream?.(stream);
+                    return;
+                }
+
+                // Fallback for streamless track events
                 if (
                     event.track &&
                     !this.remoteStream.getTracks().some(
