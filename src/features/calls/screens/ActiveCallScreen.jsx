@@ -2,10 +2,7 @@ import 'react-native-get-random-values';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaView, ScrollView, StatusBar, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import {
-    COLORS,
-    styles,
-} from './styles/ActiveCallScreen';
+import { COLORS, styles } from './styles/ActiveCallScreen';
 import useActiveCall, { getCallObject } from '../hooks/useActiveCall';
 import useActiveCallAnimation from '../hooks/useActiveCallAnimation';
 import ActiveCallHeader from '../components/ActiveCallHeader';
@@ -13,6 +10,8 @@ import CallContextBar from '../components/CallContextBar';
 import WaitingCallStage from '../components/WaitingCallStage';
 import CallSummaryCard from '../components/CallSummaryCard';
 import { ActiveVideoCall, FullscreenVideoModal } from '../components/VideoCallStage';
+import useCallerConsents from '../hooks/useCallerConsents';
+import CallerConsentModal from '../components/CallerConsentModal';
 
 const CALL_STARTED_STATUSES = ['ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING'];
 
@@ -54,6 +53,13 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
         'AC';
 
     const { isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isEndedCall, canCancel, handleCancelPress, localStream, remoteStream, connectionStatus, webRTCError, handleEndCallRequest } = useActiveCall({ callData, rawCallData, onCancelCall, router });
+    const activeCallId = callData?.callId || callData?.id;
+
+    const { pendingConsent, isAccepting, consentError, consentNotice, handleAcceptConsent } = useCallerConsents({
+        callId: activeCallId,
+        bagTag: resolvedBagTag,
+        callState: serverCallState,
+    });
 
     const { dot1Anim, dot2Anim, dot3Anim, pulseScale, pulseOpacity, getDotStyle } = useActiveCallAnimation(isRinging);
 
@@ -294,11 +300,45 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
 
                     <Text style={styles.footerNotice}>{footerNotice}</Text>
 
+                    {consentNotice ? (
+                        <Text
+                            style={[
+                                styles.footerNotice,
+                                { color: COLORS.liveText },
+                            ]}
+                        >
+                            {consentNotice}
+                        </Text>
+                    ) : null}
+
+                    {consentError && !pendingConsent && serverCallState === 'CONNECTED' ? (
+                        <Text
+                            style={[
+                                styles.footerNotice,
+                                { color: COLORS.errorText },
+                            ]}
+                        >
+                            {consentError}
+                        </Text>
+                    ) : null}
+
                     <FullscreenVideoModal
                         visible={isCallStarted && isFullscreen}
                         onRequestClose={handleToggleFullscreen}
                         {...videoStageProps}
                     />
+
+                    <CallerConsentModal
+                        visible={
+                            serverCallState === 'CONNECTED' &&
+                            Boolean(pendingConsent)
+                        }
+                        consent={pendingConsent}
+                        isAccepting={isAccepting}
+                        error={consentError}
+                        onAccept={handleAcceptConsent}
+                    />
+                    
                 </ScrollView>
             </View>
         </SafeAreaView>
