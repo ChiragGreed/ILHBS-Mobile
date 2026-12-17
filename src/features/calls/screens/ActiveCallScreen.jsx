@@ -161,19 +161,11 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
         }
 
         // After acceptance, send call:end to the backend.
-        const ended = await handleEndCallRequest();
+        await handleEndCallRequest();
+    };
 
-        if (!ended) return;
-
-        setIsFullscreen(false);
-
-        if (typeof onCancelCall === 'function') {
-            onCancelCall();
-        } else if (router?.canGoBack?.()) {
-            router.back();
-        } else {
-            router.replace('/baggage-scan');
-        }
+    const handleReturnToBagScan = () => {
+        router.replace('/baggage-scan');
     };
 
     const stageTitleByState = {
@@ -296,6 +288,7 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                         canCancel={canCancel}
                         handleCancelPress={handleCancelPress}
                         handleEndCallPress={handleEndCallPress}
+                        onReturnToBagScan={handleReturnToBagScan}
                     />
 
                     <Text style={styles.footerNotice}>{footerNotice}</Text>

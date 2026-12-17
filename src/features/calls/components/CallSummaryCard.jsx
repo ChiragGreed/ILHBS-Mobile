@@ -13,6 +13,7 @@ const CallSummaryCard = ({
     canCancel,
     handleCancelPress,
     handleEndCallPress,
+    onReturnToBagScan,
 }) => (
     <View style={[styles.card, styles.detailsActionCard]}>
         <View style={styles.callSummaryRow}>
@@ -44,10 +45,12 @@ const CallSummaryCard = ({
 
         <CallStatusAction
             isCallStarted={isCallStarted}
+            isEndedCall={isEndedCall}
             isCancelling={isCancelling}
             canCancel={canCancel}
             handleCancelPress={handleCancelPress}
             handleEndCallPress={handleEndCallPress}
+            onReturnToBagScan={onReturnToBagScan}
         />
     </View>
 );

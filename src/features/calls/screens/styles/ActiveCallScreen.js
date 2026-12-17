@@ -490,6 +490,18 @@ export const styles = StyleSheet.create({
         fontWeight: '600',
         color: COLORS.errorText,
     },
+    returnToBagScanButton: {
+        height: 48,
+        borderRadius: 12,
+        backgroundColor: COLORS.brandPrimary,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    returnToBagScanButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: COLORS.white,
+    },
 
     /* Footer Notice */
     footerNotice: {
