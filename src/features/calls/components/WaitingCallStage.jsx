@@ -53,6 +53,8 @@ export const CallStatusAction = ({
 
 const WaitingCallStage = ({
     isRinging,
+    isQueued,
+    queuePosition,
     pulseOpacity,
     pulseScale,
     stageTitle,
@@ -92,9 +94,21 @@ const WaitingCallStage = ({
         </View>
 
         <View style={styles.countdownSection}>
-            <View style={styles.countdownPill}>
-                <Text style={styles.countdownText}>{countdownLabel}</Text>
-            </View>
+            {isQueued ? (
+                <View style={styles.countdownPill}>
+                    <Text style={styles.countdownText}>
+                        {Number.isInteger(queuePosition) && queuePosition > 0
+                            ? `Queue position: ${queuePosition}`
+                            : 'Finding your queue position...'}
+                    </Text>
+                </View>
+            ) : (
+                <View style={styles.countdownPill}>
+                    <Text style={styles.countdownText}>
+                        {countdownLabel}
+                    </Text>
+                </View>
+            )}
 
             {isRinging ? (
                 <View style={styles.waitingDotsRow} accessibilityElementsHidden>

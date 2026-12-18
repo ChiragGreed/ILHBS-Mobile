@@ -326,6 +326,8 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                     ) : (
                         <WaitingCallStage
                             isRinging={isRinging}
+                            isQueued={serverCallState === 'QUEUED'}
+                            queuePosition={callDataState?.queuePosition}
                             pulseOpacity={pulseOpacity}
                             pulseScale={pulseScale}
                             stageTitle={stageTitle}
