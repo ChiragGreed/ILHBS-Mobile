@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { airlineLoginApi, airlineVerifyApi, getMeApi } from "../services/authApi";
+import { airlineLoginApi, airlineVerifyApi, getMeApi, logoutApi } from "../services/authApi";
 
 const useAuth = () => {
     const airlineLoginHandler = async (username, password) => {
@@ -12,12 +12,16 @@ const useAuth = () => {
         else return false;
     }
 
-    const getMeHandler = useCallback(async () => {
-        const res = await getMeApi();
-        return res; 
+    const logoutHandler = useCallback(async () => {
+        return await logoutApi();
     }, []);
 
-    return { airlineLoginHandler, airlineVerifyHandler, getMeHandler }
+    const getMeHandler = useCallback(async () => {
+        const res = await getMeApi();
+        return res;
+    }, []);
+
+    return { airlineLoginHandler, airlineVerifyHandler, logoutHandler, getMeHandler }
 }
 
 export default useAuth;

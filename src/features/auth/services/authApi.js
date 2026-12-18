@@ -44,6 +44,13 @@ export const airlineVerifyApi = async (challengeId, code) => {
     return response;
 }
 
+// Inline Logout
+export const logoutApi = async () => {
+    const response = await api.post('/logout', {});
+    return response.status === 204;
+};
+
+
 // Get Me 
 export const getMeApi = async () => {
     try {
