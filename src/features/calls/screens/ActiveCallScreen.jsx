@@ -12,6 +12,8 @@ import CallSummaryCard from '../components/CallSummaryCard';
 import { ActiveVideoCall, FullscreenVideoModal } from '../components/VideoCallStage';
 import useCallerConsents from '../hooks/useCallerConsents';
 import CallerConsentModal from '../components/CallerConsentModal';
+import { playCallerLoop, playCallerAnnouncement, stopCallerAudio, disposeCallerAudio } from '../utils/callAudioService';
+
 
 const CALL_STARTED_STATUSES = ['ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING'];
 
@@ -52,8 +54,67 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
         params.callerName ||
         'AC';
 
-    const { isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isEndedCall, canCancel, handleCancelPress, localStream, remoteStream, connectionStatus, webRTCError, handleEndCallRequest } = useActiveCall({ callData, rawCallData, onCancelCall, router });
-    const activeCallId = callData?.callId || callData?.id;
+    const { callDataState, isCancelling, cancellationError, remainingSeconds, serverCallState, isRinging, isEndedCall, canCancel, handleCancelPress, localStream, remoteStream, connectionStatus, webRTCError, handleEndCallRequest } = useActiveCall({ callData, rawCallData, onCancelCall, router });
+    const activeCallId = callDataState?.callId || callDataState?.id || callData?.callId || callData?.id;
+
+    const lastAnnouncementRef = useRef(null);
+
+    useEffect(() => {
+        const syncCallerAudio = async () => {
+            if (!activeCallId) {
+                stopCallerAudio();
+                return;
+            }
+
+            // Caller is waiting in the queue.
+            if (serverCallState === 'QUEUED') {
+                await playCallerLoop('waiting');
+                return;
+            }
+
+            // Check the actual reason returned by the backend.
+            const endReason = callDataState?.reason;
+
+            let announcement = null;
+
+            if (endReason === 'Receiver rejected the call') {
+                announcement = 'declined';
+            } else if (endReason === 'No answer') {
+                announcement = 'unavailable';
+            }
+
+            if (announcement) {
+                const announcementKey =
+                    `${activeCallId}:${announcement}`;
+
+                // Prevent duplicate announcements for the same call.
+                if (lastAnnouncementRef.current !== announcementKey) {
+                    lastAnnouncementRef.current = announcementKey;
+
+                    await playCallerAnnouncement(announcement);
+                }
+
+                return;
+            }
+
+            // Stop waiting sound when leaving these states.
+            stopCallerAudio();
+        };
+
+        void syncCallerAudio();
+
+    }, [
+        activeCallId,
+        serverCallState,
+        callDataState?.reason
+    ]);
+
+    // Release audio resources when ActiveCallScreen is unmounted.
+    useEffect(() => {
+        return () => {
+            disposeCallerAudio();
+        };
+    }, []);
 
     const { pendingConsent, isAccepting, consentError, consentNotice, handleAcceptConsent } = useCallerConsents({
         callId: activeCallId,
@@ -331,7 +392,7 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                         error={consentError}
                         onAccept={handleAcceptConsent}
                     />
-                    
+
                 </ScrollView>
             </View>
         </SafeAreaView>
