@@ -2,5 +2,5 @@
 import { Redirect } from 'expo-router';
 
 export default function IndexRoute() {
-  return <Redirect href="/baggage-scan?view=bag-details" />;
+  return <Redirect href="/airline-login" />;
 }

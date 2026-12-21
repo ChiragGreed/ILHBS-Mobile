@@ -24,7 +24,7 @@ const BaggageScan = () => {
       try {
         const isAuthenticated = await getMeHandler();
         if (isMounted && isAuthenticated === false) {
-          // router.replace('/airline-login');
+          router.replace('/airline-login');
         }
       } catch (error) {
         console.error('Unable to verify airline session:', error);
