@@ -93,24 +93,6 @@ const FindBagTag = ({ handleSignOut, onBagFound }) => {
                     </View>
                 </View>
 
-                {/* ── Operator Account Card ── */}
-                <View style={[styles.card, styles.operatorCard]}>
-                    <View style={styles.operatorLeft}>
-                        <View style={styles.operatorAvatar}>
-                            <Text style={styles.operatorAvatarText}>AC</Text>
-                        </View>
-                        <View>
-                            <Text style={styles.operatorName}>AC</Text>
-                            <Text style={styles.operatorRole}>Caller account</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.verifiedBadge}>
-                        <CheckCircleIcon color={COLORS.verifiedText} size={14} />
-                        <Text style={styles.verifiedText}>Verified</Text>
-                    </View>
-                </View>
-
                 {/* ── Section Header ── */}
                 <View style={[styles.card, styles.sectionHeaderCard]}>
                     <Text style={styles.eyebrowText}>IN-LINE BAGGAGE SCREENING PORTAL</Text>
@@ -118,44 +100,6 @@ const FindBagTag = ({ handleSignOut, onBagFound }) => {
                     <Text style={styles.pageSubtitle}>
                         Scan the baggage label or enter the 10-digit bag tag to begin.
                     </Text>
-                </View>
-
-                {/* ── 3-Step Stepper ── */}
-                <View style={styles.card}>
-                    <View style={styles.stepperRow}>
-                        {STEPS.map((step, index) => {
-                            const isActive = step.number === activeStep;
-                            return (
-                                <React.Fragment key={step.number}>
-                                    <View style={styles.stepItem}>
-                                        <View
-                                            style={[
-                                                styles.stepCircle,
-                                                isActive ? styles.stepCircleActive : styles.stepCircleInactive,
-                                            ]}
-                                        >
-                                            <Text
-                                                style={
-                                                    isActive ? styles.stepNumberActive : styles.stepNumberInactive
-                                                }
-                                            >
-                                                {step.number}
-                                            </Text>
-                                        </View>
-                                        <Text
-                                            style={isActive ? styles.stepLabelActive : styles.stepLabelInactive}
-                                            numberOfLines={1}
-                                        >
-                                            {step.label}
-                                        </Text>
-                                    </View>
-                                    {index < STEPS.length - 1 ? (
-                                        <View style={styles.stepConnector} />
-                                    ) : null}
-                                </React.Fragment>
-                            );
-                        })}
-                    </View>
                 </View>
 
                 {/* ── Hero Illustration: Airport Security Screening Area ── */}
@@ -171,7 +115,7 @@ const FindBagTag = ({ handleSignOut, onBagFound }) => {
                     </View>
                 </View>
 
-                {/* ── Search & Sign Out Section ── */}
+                {/* ── Search Bag Tag Section ── */}
                 <View style={[styles.card, styles.searchCard]}>
                     <Text style={styles.searchTitle}>
                         Scan The Bag Tag / Enter 10 Digits Bagtag
@@ -231,7 +175,10 @@ const FindBagTag = ({ handleSignOut, onBagFound }) => {
                             <Text style={styles.warningBannerText}>{apiError}</Text>
                         </View>
                     ) : null}
+                </View>
 
+
+                <View style={[styles.card, styles.searchCard]}>
                     <TouchableOpacity
                         style={styles.signOutButton}
                         onPress={handleSignOut}
@@ -243,6 +190,8 @@ const FindBagTag = ({ handleSignOut, onBagFound }) => {
                         <Text style={styles.signOutText}>Sign out</Text>
                     </TouchableOpacity>
                 </View>
+
+
             </ScrollView>
         </KeyboardAvoidingView>
     )

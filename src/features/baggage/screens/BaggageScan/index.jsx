@@ -6,7 +6,6 @@ import useAuth from '../../../auth/hooks/useAuth';
 import FindBagTag from '../../components/FindBagTag';
 import Bagdetail from '../../components/BagDetail';
 import { pickDocumentImage } from '../../utils/documentPicker';
-import VR_Call_Initiation from '../../components/VR_Call_Initiation';
 import { connectSignaling, disconnectSignaling } from '../../../calls/services/signalingService';
 
 const BaggageScan = () => {
@@ -25,7 +24,7 @@ const BaggageScan = () => {
       try {
         const isAuthenticated = await getMeHandler();
         if (isMounted && isAuthenticated === false) {
-          router.replace('/airline-login');
+          // router.replace('/airline-login');
         }
       } catch (error) {
         console.error('Unable to verify airline session:', error);
@@ -64,10 +63,6 @@ const BaggageScan = () => {
       socket.off('disconnect', handleDisconnect);
     };
   }, []);
-
-  const handlePickBagTagFile = () => {
-    return pickDocumentImage();
-  };
 
   const handlePickBoardingPassFile = () => {
     return pickDocumentImage();
@@ -131,20 +126,12 @@ const BaggageScan = () => {
         <Text style={styles.topBarPortalLabel}>In-Line Baggage Screening Portal</Text>
       </View>
 
-      {bagDetails && activeStep === 3 ? (
-        <VR_Call_Initiation
-          bagDetails={bagDetails}
-          handleSignOut={handleSignOut}
-          onBack={() => setActiveStep(2)}
-          onPickBagTagFile={handlePickBagTagFile}
-          onPickBoardingPassFile={handlePickBoardingPassFile}
-        />
-      ) : bagDetails ? (
+      {bagDetails ? (
         <Bagdetail
           bagDetails={bagDetails}
           handleSignOut={handleSignOut}
           onBack={handleBackToSearch}
-          onContinue={() => setActiveStep(3)}
+          onPickBoardingPassFile={handlePickBoardingPassFile}
         />
       ) : (
         <FindBagTag

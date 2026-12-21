@@ -3,24 +3,12 @@ import { COLORS, PhoneCallIcon, PhoneOffIcon, styles } from '../screens/styles/A
 
 export const CallStatusAction = ({
     isCallStarted,
-    isEndedCall,
     isCancelling,
     canCancel,
     handleCancelPress,
     handleEndCallPress,
-    onReturnToBagScan,
 }) => (
-    isEndedCall ? (
-        <TouchableOpacity
-            style={styles.returnToBagScanButton}
-            onPress={onReturnToBagScan}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Return to Bag Scan"
-        >
-            <Text style={styles.returnToBagScanButtonText}>Return to Bag Scan</Text>
-        </TouchableOpacity>
-    ) : isCallStarted ? (
+    isCallStarted ? (
         <TouchableOpacity
             style={styles.endCallButton}
             onPress={handleEndCallPress}

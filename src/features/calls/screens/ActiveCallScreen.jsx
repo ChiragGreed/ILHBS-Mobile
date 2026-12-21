@@ -158,6 +158,12 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
     }, [isCallStarted]);
 
     useEffect(() => {
+        if (!isEndedCall) return;
+
+        router.replace('/baggage-scan');
+    }, [isEndedCall, router]);
+
+    useEffect(() => {
         if (!isCallStarted) {
             if (hideControlsTimerRef.current) {
                 clearTimeout(hideControlsTimerRef.current);
@@ -223,10 +229,6 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
 
         // After acceptance, send call:end to the backend.
         await handleEndCallRequest();
-    };
-
-    const handleReturnToBagScan = () => {
-        router.replace('/baggage-scan');
     };
 
     const stageTitleByState = {
@@ -351,7 +353,6 @@ const ActiveCallScreen = ({ bagTag: bagTagProp, bagDetails, callerName: callerNa
                         canCancel={canCancel}
                         handleCancelPress={handleCancelPress}
                         handleEndCallPress={handleEndCallPress}
-                        onReturnToBagScan={handleReturnToBagScan}
                     />
 
                     <Text style={styles.footerNotice}>{footerNotice}</Text>

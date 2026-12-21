@@ -744,7 +744,7 @@ export const styles = StyleSheet.create({
   },
 
   /* Bag Details Card */
-  detailsCard: {
+  workflowCard: {
     backgroundColor: COLORS.cardBg,
     borderRadius: 20,
     borderWidth: 1,
@@ -752,10 +752,23 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
     ...cardShadow,
   },
+  workflowIntro: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 18,
+    gap: 4,
+  },
+  detailsCard: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    backgroundColor: COLORS.inputBg,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
   detailsCardHeader: {
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: COLORS.inputBg,
+    paddingVertical: 15,
+    backgroundColor: COLORS.cardBg,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.inputBorder,
     flexDirection: 'row',
@@ -789,7 +802,7 @@ export const styles = StyleSheet.create({
   detailsGridRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.surfaceSoft,
+    borderBottomColor: COLORS.cardBorder,
   },
   detailsGridRowLast: {
     borderBottomWidth: 0,
@@ -797,11 +810,11 @@ export const styles = StyleSheet.create({
   detailsGridCell: {
     flex: 1,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 14,
   },
   detailsGridCellDivider: {
     borderRightWidth: 1,
-    borderRightColor: COLORS.surfaceSoft,
+    borderRightColor: COLORS.cardBorder,
   },
   detailsFieldLabel: {
     fontSize: 10.5,
@@ -873,7 +886,12 @@ export const styles = StyleSheet.create({
 
   /* VR Call Initiation Card */
   vrFormCard: {
-    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 20,
+    gap: 18,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.surfaceSoft,
   },
   vrCardHeader: {
     gap: 4,

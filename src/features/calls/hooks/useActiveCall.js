@@ -271,8 +271,8 @@ const useActiveCall = ({ callData, rawCallData, onCancelCall, router }) => {
 
             if (typeof onCancelCall === 'function') {
                 onCancelCall();
-            } else if (router.canGoBack()) {
-                router.back();
+            } else {
+                router.replace('/baggage-scan');
             }
         } catch (error) {
             setCancellationError(
