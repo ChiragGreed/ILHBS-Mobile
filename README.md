@@ -97,7 +97,7 @@ src/
 ├── features/
 │   ├── auth/             # Authentication and OTP
 │   ├── baggage/          # Baggage workflow
-│   └── calls/            # Signaling, WebRTC, audio, and consent handling
+│   └── caller/            # Signaling, WebRTC, audio, and consent handling
 ├── hooks/                # Shared hooks
 └── global.css
 

@@ -6,7 +6,7 @@ import useAuth from '../../../auth/hooks/useAuth';
 import FindBagTag from '../../components/FindBagTag';
 import Bagdetail from '../../components/BagDetail';
 import { pickDocumentImage } from '../../utils/documentPicker';
-import { connectSignaling, disconnectSignaling } from '../../../calls/services/signalingService';
+import { connectSignaling, disconnectSignaling } from '../../../caller/services/signalingService';
 
 const BaggageScan = () => {
   const router = useRouter();

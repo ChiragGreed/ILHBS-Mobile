@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { airlineLoginApi, airlineVerifyApi, getMeApi, logoutApi } from "../services/authApi";
+import { airlineLoginApi, airlineVerifyApi, getCurrentIdentityApi, getMeApi, getReceiverAuthStatusApi, logoutApi, receiverLoginApi } from "../services/authApi";
 
 const useAuth = () => {
     const airlineLoginHandler = async (username, password) => {
@@ -21,7 +21,22 @@ const useAuth = () => {
         return res;
     }, []);
 
-    return { airlineLoginHandler, airlineVerifyHandler, logoutHandler, getMeHandler }
+    const getReceiverAuthStatusHandler = useCallback(async () => {
+        const res = getReceiverAuthStatusApi();
+        return res;
+    }, []);
+
+    const getCurrentIdentityHandler = useCallback(async () => {
+        const res = getCurrentIdentityApi();
+        return res;
+    }, []);
+
+    const receiverLoginHandler = useCallback(async (username, password) => {
+        const res = receiverLoginApi(username, password);
+        return res;
+    }, []);
+
+    return { airlineLoginHandler, airlineVerifyHandler, logoutHandler, getMeHandler, getReceiverAuthStatusHandler, getCurrentIdentityHandler, receiverLoginHandler }
 }
 
 export default useAuth;

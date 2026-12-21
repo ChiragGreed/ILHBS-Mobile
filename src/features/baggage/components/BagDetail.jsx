@@ -3,8 +3,8 @@ import { View, Text, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform
 import { useRouter } from 'expo-router';
 import { styles, COLORS, BriefcaseIcon, UploadIcon, ArrowLeftIcon, WarningIcon, LogoutIcon, CheckIcon, CloseIcon, PhoneCallIcon } from '../screens/BaggageScan/styles/style';
 import useBaggage from '../hooks/useBaggage';
-import { initiateCall } from '../../calls/services/initiateCall';
-import { useMediaPermissions } from '../../calls/hooks/useMediaPermissions';
+import { initiateCall } from '../../caller/services/initiateCall';
+import { useMediaPermissions } from '../../caller/hooks/useMediaPermissions';
 
 const Bagdetail = ({ bagDetails, onBack, handleSignOut, onPickBoardingPassFile }) => {
     const router = useRouter();
@@ -110,7 +110,7 @@ const Bagdetail = ({ bagDetails, onBack, handleSignOut, onPickBoardingPassFile }
             setCallInitiated(true);
 
             router.replace({
-                pathname: '/VR_App',
+                pathname: '/Caller_App',
                 params: {
                     callData: JSON.stringify(result),
                     bagTag: String(bagDetails?.scannedBagTag ?? ''),

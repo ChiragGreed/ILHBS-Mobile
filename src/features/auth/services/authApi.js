@@ -61,3 +61,39 @@ export const getMeApi = async () => {
     }
 
 }
+
+//------------------------------------------------------------//
+
+// Inline receiver login.
+export const receiverLoginApi = async (username, password) => {
+    const response = await api.post('/staff/login', { username: username.trim(), password });
+
+    const identity = response.data;
+
+    if (identity?.role !== 'RECEIVER') {
+        throw new Error('This account is not authorized as an Inline receiver.');
+    }
+
+    if (!identity.assignedReceiverId || !identity.authorizedReceiverIds?.includes(identity.assignedReceiverId)) {
+        throw new Error('No valid receiver endpoint is assigned to this account. Contact your administrator.');
+    }
+
+    return identity;
+};
+
+// Check whether receiver authentication is configured.
+export const getReceiverAuthStatusApi = async () => {
+    const response = await api.get('/status');
+    return response.data;
+};
+
+// Get the currently authenticated identity.
+export const getCurrentIdentityApi = async () => {
+    try {
+        const response = await api.get('/me');
+        return response.data;
+    } catch (error) {
+        if (error.response?.status === 401) { return null; }
+        throw error;
+    }
+};
