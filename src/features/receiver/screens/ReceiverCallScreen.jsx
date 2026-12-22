@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, SafeAreaView, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import useAuth from '../../auth/hooks/useAuth';
+import { ActivityIndicator, SafeAreaView, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, CheckCircleIcon, LogoutIcon, VideoCameraIcon, styles } from './styles/ReceiverCallScreen';
+import useReceiverCall from '../hooks/useReceiverCall';
 
 const getInitials = (name) => {
     if (typeof name !== 'string' || !name.trim()) return 'RC';
@@ -16,60 +14,8 @@ const formatRoleLabel = (role) => {
     return role || 'Receiver';
 };
 
-const ReceiverCallScreen = ({ connectionLabel = 'Live connection' }) => {
-    const router = useRouter();
-    const { getCurrentIdentityHandler, logoutHandler } = useAuth();
-
-    const [identity, setIdentity] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [loggingOut, setLoggingOut] = useState(false);
-
-    useEffect(() => {
-        let mounted = true;
-
-        const loadReceiver = async () => {
-            try {
-                const user = await getCurrentIdentityHandler();
-
-                if (!mounted) return;
-
-                if (user?.role !== 'RECEIVER') {
-                    router.replace(user?.role === 'CALLER' ? '/baggage-scan' : '/receiver-login');
-                    return;
-                }
-
-                setIdentity(user);
-            } catch (error) {
-                if (mounted) {
-                    Alert.alert('Session error', error?.message || 'Unable to verify receiver session.');
-                    router.replace('/receiver-login');
-                }
-            } finally {
-                if (mounted) setLoading(false);
-            }
-        };
-
-        loadReceiver();
-
-        return () => {
-            mounted = false;
-        };
-    }, [getCurrentIdentityHandler, router]);
-
-    const handleLogout = async () => {
-        if (loggingOut) return;
-
-        setLoggingOut(true);
-
-        try {
-            await logoutHandler();
-            router.replace('/receiver-login');
-        } catch (error) {
-            Alert.alert('Logout failed', error?.message || 'Unable to sign out.');
-        } finally {
-            setLoggingOut(false);
-        }
-    };
+const ReceiverCallScreen = () => {
+    const { identity, loading, loggingOut, connectionStatus, connectionError, receiverStatus, waitingCalls, currentCall, handleLogout } = useReceiverCall();
 
     if (loading) {
         return (
@@ -86,34 +32,49 @@ const ReceiverCallScreen = ({ connectionLabel = 'Live connection' }) => {
     const displayName = identity.displayName || 'Inline Receiver';
     const receiverInitials = getInitials(displayName);
     const receiverRoleLabel = formatRoleLabel(identity.role);
-    const receiverSubLabel = identity.assignedReceiverId
-        ? `${receiverRoleLabel} · ${identity.assignedReceiverId}`
-        : receiverRoleLabel;
+    const receiverSubLabel = identity.assignedReceiverId ? `${receiverRoleLabel} · ${identity.assignedReceiverId}` : receiverRoleLabel;
     const contextReceiverLabel = identity.assignedReceiverId || 'Inline';
+
+    const isOnline = connectionStatus === 'online';
+
+    const connectionLabel = connectionStatus === 'online' ? 'Receiver online'
+        : connectionStatus === 'registering' ? 'Registering...'
+            : connectionStatus === 'reconnecting'
+                ? 'Reconnecting...' : connectionStatus === 'error'
+                    ? 'Connection issue' : 'Connecting...';
+
+    const isIncomingCall = currentCall?.state === 'RINGING';
 
     return (
         <SafeAreaView style={styles.safeArea}>
             <StatusBar barStyle="dark-content" backgroundColor={COLORS.headerBg} translucent />
 
-            {/* ── Top Header Bar (matches app theme, keeps Live connection pill) ── */}
-            <View style={styles.topBar}>
-                <Image
-                    source={require('@/assets/images/dial-logo.png')}
-                    style={styles.brandLogo}
-                    resizeMode="contain"
-                    accessibilityLabel="Delhi Indira Gandhi International Airport"
+            {/* ── Top Header Bar ── */}
+            <View
+                style={[
+                    styles.liveConnectionPill,
+                    !isOnline && {
+                        backgroundColor: '#FFF7ED',
+                        borderColor: '#FED7AA',
+                    },
+                ]}
+            >
+                <View
+                    style={[
+                        styles.liveConnectionDot,
+                        !isOnline && { backgroundColor: '#D97706' },
+                    ]}
                 />
 
-                <View
-                    style={styles.liveConnectionPill}
-                    accessibilityRole="text"
-                    accessibilityLabel={connectionLabel}
+                <Text
+                    style={[
+                        styles.liveConnectionText,
+                        !isOnline && { color: '#9A3412' },
+                    ]}
+                    numberOfLines={1}
                 >
-                    <View style={styles.liveConnectionDot} />
-                    <Text style={styles.liveConnectionText} numberOfLines={1}>
-                        {connectionLabel}
-                    </Text>
-                </View>
+                    {connectionLabel}
+                </Text>
             </View>
 
             {/* ── Main Content ── */}
@@ -133,8 +94,23 @@ const ReceiverCallScreen = ({ connectionLabel = 'Live connection' }) => {
                                 Receiver: {contextReceiverLabel}
                             </Text>
                         </View>
-                        <Text style={styles.contextStateLabel}>Standby</Text>
+                        <Text style={styles.contextStateLabel}>
+                            {isIncomingCall ? 'Incoming call' : isOnline ? 'Online' : connectionLabel}
+                        </Text>
                     </View>
+
+                    {connectionError ? (
+                        <Text
+                            style={{
+                                color: COLORS.errorText,
+                                fontSize: 13,
+                                lineHeight: 19,
+                                paddingHorizontal: 4,
+                            }}
+                        >
+                            {connectionError}
+                        </Text>
+                    ) : null}
 
                     {/* ── Receiver Profile Card ── */}
                     <View style={[styles.card, styles.operatorCard]} accessibilityLabel="Logged-in receiver profile">
@@ -165,9 +141,16 @@ const ReceiverCallScreen = ({ connectionLabel = 'Live connection' }) => {
                         </View>
 
                         <View style={styles.stageTextGroup}>
-                            <Text style={styles.stageTitle}>Ready for a call</Text>
+                            <Text style={styles.stageTitle}>
+                                {isIncomingCall ? 'Incoming call' : currentCall ? 'Call detected' : 'Ready for a call'}
+                            </Text>
+
                             <Text style={styles.stageSubtitle}>
-                                Your camera preview appears when you request or accept a call
+                                {isIncomingCall
+                                    ? `Call from ${currentCall.callerDisplayName || 'Airline staff'}\nBag tag: ${currentCall.callReference || '—'}`
+                                    : currentCall ? `Call status: ${currentCall.state}`
+                                        : waitingCalls.length > 0
+                                            ? `${waitingCalls.length} caller(s) currently waiting.` : 'Your receiver is online and listening for incoming calls.'}
                             </Text>
                         </View>
                     </View>
@@ -182,7 +165,11 @@ const ReceiverCallScreen = ({ connectionLabel = 'Live connection' }) => {
                         </View>
 
                         <View style={styles.activeBadge}>
-                            <Text style={styles.activeBadgeText}>Active</Text>
+                            <Text style={styles.connectionSubtitle}>
+                                {isOnline ? `Registered${receiverStatus?.locationName
+                                    ? ` at ${receiverStatus.locationName}` : ''}. Listening for calls.`
+                                    : connectionError || 'Connecting to the Calling App service...'}
+                            </Text>
                         </View>
                     </View>
 

@@ -9,27 +9,30 @@ import useAuth from '../../hooks/useAuth';
 const AirlinePanelLoginScreen = () => {
     const [challengeId, setChallengeId] = useState(null);
     const router = useRouter();
-    const { getMeHandler } = useAuth();
+    const { getCurrentIdentityHandler } = useAuth();
 
     useEffect(() => {
         let isMounted = true;
 
         const redirectAuthenticatedUser = async () => {
             try {
-                const isAuthenticated = await getMeHandler();
-                if (isMounted && isAuthenticated === true) {
+                const identity = await getCurrentIdentityHandler();
+
+                if (!isMounted || !identity) return;
+
+                if (identity.role === 'CALLER') {
                     router.replace('/baggage-scan');
+                } else if (identity.role === 'RECEIVER') {
+                    router.replace('/Receiver_App');
                 }
-            } catch (error) {
-                console.error('Unable to verify airline session:', error);
-            }
+
+            } catch (error) { console.error('Unable to verify authentication:', error); }
         };
 
         redirectAuthenticatedUser();
-        return () => {
-            isMounted = false;
-        };
-    }, [getMeHandler, router]);
+
+        return () => { isMounted = false; };
+    }, [router]);
 
     return (
         <SafeAreaView style={styles.safeArea}>

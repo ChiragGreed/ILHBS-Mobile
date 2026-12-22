@@ -41,12 +41,14 @@ export const signalingRequest = (socket, event, payload, timeoutMs = 4000) => {
                 }
 
                 if (!response.ok) {
-                    reject(
-                        new Error(
-                            response.error?.message ||
-                            'Signaling request failed.'
-                        )
+                    const error = new Error(
+                        response.error?.message || 'Signaling request failed.'
                     );
+
+                    error.code = response.error?.code;
+                    error.requestId = response.error?.requestId;
+
+                    reject(error);
                     return;
                 }
 
