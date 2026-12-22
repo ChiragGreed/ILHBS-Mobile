@@ -1,18 +1,48 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import 'react-native-get-random-values';
+import { v4 as uuidv4 } from 'uuid';
 
 import useAuth from '../../auth/hooks/useAuth';
-import 'react-native-get-random-values';
-
-import { v4 as uuidv4 } from 'uuid';
-import { RTCView } from 'react-native-webrtc';
 import { captureCallMedia, stopMediaStream } from '../../caller/services/mediaCaptureService';
 import { WebRTCSession } from '../../caller/services/webrtcSessionService';
-
 import { connectSignaling, disconnectSignaling, getSignalingSocket } from '../../caller/services/signalingService';
 import { signalingRequest } from '../../caller/utils/signalingRequest';
+
+const extractCallObject = (payload) => {
+    const rawCall = payload?.data?.call || payload?.call || payload?.data || payload || null;
+
+    if (!rawCall || typeof rawCall !== 'object') return null;
+
+    const rawState = rawCall.state || rawCall.status;
+    if (typeof rawState === 'string' && rawState.trim()) {
+        return {
+            ...rawCall,
+            state: rawState.trim().toUpperCase(),
+        };
+    }
+
+    return rawCall;
+};
+
+const parseRingDeadline = (value) => {
+    if (typeof value === 'number') {
+        return value < 1000000000000 ? value * 1000 : value;
+    }
+
+    if (typeof value === 'string' && value.trim()) {
+        const numericValue = Number(value);
+        if (Number.isFinite(numericValue)) {
+            return numericValue < 1000000000000 ? numericValue * 1000 : numericValue;
+        }
+
+        const timestamp = Date.parse(value);
+        return Number.isNaN(timestamp) ? null : timestamp;
+    }
+
+    return null;
+};
 
 const useReceiverCall = () => {
     const router = useRouter();
@@ -28,11 +58,51 @@ const useReceiverCall = () => {
 
     const [waitingCalls, setWaitingCalls] = useState([]);
     const [currentCall, setCurrentCall] = useState(null);
+    const [remainingSeconds, setRemainingSeconds] = useState(0);
+
+    const [isAcceptingCall, setIsAcceptingCall] = useState(false);
+    const [isRejectingCall, setIsRejectingCall] = useState(false);
+    const [isEndingCall, setIsEndingCall] = useState(false);
+
+    const [localStream, setLocalStream] = useState(null);
+    const [remoteStream, setRemoteStream] = useState(null);
+
+    const [mediaStatus, setMediaStatus] = useState('idle');
+    const [mediaError, setMediaError] = useState('');
+
+    const [isMicMuted, setIsMicMuted] = useState(false);
+    const [isCameraOff, setIsCameraOff] = useState(false);
 
     const currentCallRef = useRef(null);
     currentCallRef.current = currentCall;
 
+    const webRTCSessionRef = useRef(null);
+    const localStreamRef = useRef(null);
+    const mediaStartedCallIdRef = useRef(null);
+    const acceptInProgressRef = useRef(false);
+
     const sessionExpiryAlertShown = useRef(false);
+
+    const cleanupReceiverMedia = useCallback(() => {
+        console.log('[Receiver] Cleaning up media session');
+
+        webRTCSessionRef.current?.close();
+        webRTCSessionRef.current = null;
+
+        stopMediaStream(localStreamRef.current);
+        localStreamRef.current = null;
+
+        mediaStartedCallIdRef.current = null;
+
+        setLocalStream(null);
+        setRemoteStream(null);
+
+        setMediaStatus('idle');
+        setMediaError('');
+
+        setIsMicMuted(false);
+        setIsCameraOff(false);
+    }, []);
 
 
     useEffect(() => {
@@ -154,11 +224,12 @@ const useReceiverCall = () => {
 
                 if (disposed) return;
 
-                const restoredCall = Array.isArray(synchronized) ? synchronized.find((call) =>
+                const rawRestoredCall = Array.isArray(synchronized) ? synchronized.find((call) =>
                     call.receiverId === identity.userId &&
                     (!identity.assignedReceiverId || call.receiverEndpointId === identity.assignedReceiverId)
                 )
                     : synchronized;
+                const restoredCall = extractCallObject(rawRestoredCall);
 
                 if (restoredCall?.callId) {
                     currentCallRef.current = restoredCall;
@@ -234,9 +305,13 @@ const useReceiverCall = () => {
         };
 
         // Incoming call notification.
-        const handleIncomingCall = (incomingCall) => {
+        const handleIncomingCall = (data) => {
+            const incomingCall = extractCallObject(data);
+            if (!incomingCall?.callId) return;
+
             if (
-                incomingCall?.receiverEndpointId &&
+                identity.assignedReceiverId &&
+                incomingCall.receiverEndpointId &&
                 incomingCall.receiverEndpointId !== identity.assignedReceiverId
             ) {
                 return;
@@ -246,6 +321,11 @@ const useReceiverCall = () => {
 
             cleanupReceiverMedia();
 
+            acceptInProgressRef.current = false;
+            setIsAcceptingCall(false);
+            setIsRejectingCall(false);
+            setIsEndingCall(false);
+
             currentCallRef.current = incomingCall;
             setCurrentCall(incomingCall);
             setMediaError('');
@@ -253,27 +333,42 @@ const useReceiverCall = () => {
 
         // Queue changes pushed by the backend.
         const handleQueueUpdate = (queue) => {
-            if (queue?.receiverEndpointId !== identity.assignedReceiverId) { return; }
+            if (
+                identity.assignedReceiverId &&
+                queue?.receiverEndpointId &&
+                queue.receiverEndpointId !== identity.assignedReceiverId
+            ) {
+                return;
+            }
 
-            setWaitingCalls(Array.isArray(queue.calls) ? queue.calls : []);
+            setWaitingCalls(Array.isArray(queue?.calls) ? queue.calls : []);
         };
 
         // Call state updates.
-        const handleCallUpdated = (updatedCall) => {
-            if (currentCallRef.current?.callId !== updatedCall?.callId) { return; }
+        const handleCallUpdated = (data) => {
+            const updatedCall = extractCallObject(data);
+            if (!updatedCall?.callId || currentCallRef.current?.callId !== updatedCall.callId) {
+                return;
+            }
 
-            currentCallRef.current = updatedCall;
-            setCurrentCall(updatedCall);
+            const mergedCall = {
+                ...currentCallRef.current,
+                ...updatedCall,
+            };
+
+            currentCallRef.current = mergedCall;
+            setCurrentCall(mergedCall);
         };
 
         // An accepted call can be restored through call:sync.
         const handleCallAccepted = async (accepted) => {
-            const acceptedCall = accepted?.call;
+            const acceptedCall = extractCallObject(accepted);
 
             if (!acceptedCall?.callId) return;
 
             // Only handle calls assigned to this receiver.
             if (
+                identity.assignedReceiverId &&
                 acceptedCall.receiverEndpointId &&
                 acceptedCall.receiverEndpointId !== identity.assignedReceiverId
             ) {
@@ -292,15 +387,24 @@ const useReceiverCall = () => {
 
             console.log('[Receiver] Server confirmed acceptance:', accepted);
 
-            currentCallRef.current = acceptedCall;
-            setCurrentCall(acceptedCall);
+            const mergedAcceptedCall = {
+                ...(existingCall || {}),
+                ...acceptedCall,
+                state: acceptedCall.state || 'ACCEPTED',
+            };
 
-            if (mediaStartedCallIdRef.current === acceptedCall.callId) {
+            acceptInProgressRef.current = false;
+            setIsAcceptingCall(false);
+
+            currentCallRef.current = mergedAcceptedCall;
+            setCurrentCall(mergedAcceptedCall);
+
+            if (mediaStartedCallIdRef.current === mergedAcceptedCall.callId) {
                 return;
             }
 
             // Prevent duplicate WebRTC sessions if the event arrives more than once.
-            mediaStartedCallIdRef.current = acceptedCall.callId;
+            mediaStartedCallIdRef.current = mergedAcceptedCall.callId;
 
             try {
                 setMediaStatus('starting');
@@ -315,7 +419,8 @@ const useReceiverCall = () => {
                     stream = await captureCallMedia();
 
                     if (
-                        currentCallRef.current?.callId !== acceptedCall.callId
+                        disposed ||
+                        currentCallRef.current?.callId !== mergedAcceptedCall.callId
                     ) {
                         stopMediaStream(stream);
                         mediaStartedCallIdRef.current = null;
@@ -330,18 +435,18 @@ const useReceiverCall = () => {
 
                 const session = new WebRTCSession({
                     socket,
-                    call: acceptedCall,
+                    call: mergedAcceptedCall,
 
                     // The backend identifies the receiver as the polite peer.
-                    polite: accepted.polite,
+                    polite: accepted?.polite ?? true,
 
-                    onRemoteStream: (stream) => {
-                        if (currentCallRef.current?.callId !== acceptedCall.callId) {
+                    onRemoteStream: (incomingRemoteStream) => {
+                        if (currentCallRef.current?.callId !== mergedAcceptedCall.callId) {
                             return;
                         }
 
                         console.log('[Receiver] Remote stream received');
-                        setRemoteStream(stream);
+                        setRemoteStream(incomingRemoteStream);
                     },
 
                     onStatus: (status) => {
@@ -374,32 +479,52 @@ const useReceiverCall = () => {
             }
         };
 
-        const handleCallEnded = (endedCall) => {
+        const handleCallEnded = (data) => {
+            const endedCall = extractCallObject(data);
+            const endedCallId = endedCall?.callId || data?.callId;
+
             if (
-                currentCallRef.current?.callId !== endedCall?.callId
+                !endedCallId ||
+                currentCallRef.current?.callId !== endedCallId
             ) {
                 return;
             }
 
-            console.log('[Receiver] Call ended:', endedCall);
+            console.log('[Receiver] Call ended:', endedCall || data);
+
+            acceptInProgressRef.current = false;
+            setIsAcceptingCall(false);
+            setIsRejectingCall(false);
+            setIsEndingCall(false);
 
             currentCallRef.current = null;
             setCurrentCall(null);
 
             cleanupReceiverMedia();
 
-            console.log('[Receiver] End reason:', endedCall.reason);
+            console.log('[Receiver] End reason:', endedCall?.reason || data?.reason);
         };
 
-        useEffect(() => {
-            localStream?.getAudioTracks?.().forEach((track) => {
-                track.enabled = !isMicMuted;
-            });
+        const handleCallError = (data) => {
+            const errorCall = extractCallObject(data);
+            const errorCallId =
+                errorCall?.callId ||
+                data?.callId ||
+                data?.error?.callId ||
+                data?.error?.data?.callId;
 
-            localStream?.getVideoTracks?.().forEach((track) => {
-                track.enabled = !isCameraOff;
-            });
-        }, [localStream, isMicMuted, isCameraOff]);
+            if (errorCallId && currentCallRef.current?.callId !== errorCallId) {
+                return;
+            }
+
+            const errorMessage =
+                data?.error?.message ||
+                data?.message ||
+                'Unable to continue the call.';
+
+            console.warn('[Receiver] Call error:', errorMessage);
+            setMediaError(errorMessage);
+        };
 
         // Register listeners before starting registration.
         socket.on('connect', handleConnect);
@@ -411,6 +536,7 @@ const useReceiverCall = () => {
         socket.on('call:updated', handleCallUpdated);
         socket.on('call:accepted', handleCallAccepted);
         socket.on('call:ended', handleCallEnded);
+        socket.on('call:error', handleCallError);
 
         // connectSignaling() may return an already-connected socket.
         if (socket.connected) {
@@ -486,14 +612,197 @@ const useReceiverCall = () => {
             socket.off('call:updated', handleCallUpdated);
             socket.off('call:accepted', handleCallAccepted);
             socket.off('call:ended', handleCallEnded);
+            socket.off('call:error', handleCallError);
+
+            cleanupReceiverMedia();
         };
 
     }, [
         identity?.userId,
         identity?.role,
         identity?.assignedReceiverId,
+        cleanupReceiverMedia,
         router,
     ]);
+
+    // Sync microphone & camera enabled flags onto active local stream tracks.
+    useEffect(() => {
+        localStream?.getAudioTracks?.().forEach((track) => {
+            track.enabled = !isMicMuted;
+        });
+
+        localStream?.getVideoTracks?.().forEach((track) => {
+            track.enabled = !isCameraOff;
+        });
+    }, [localStream, isMicMuted, isCameraOff]);
+
+    // Keep incoming call ring countdown ticking in sync with server ringDeadline.
+    useEffect(() => {
+        const deadline = parseRingDeadline(currentCall?.ringDeadline);
+
+        if (currentCall?.state !== 'RINGING' || deadline === null) {
+            setRemainingSeconds(0);
+            return undefined;
+        }
+
+        const updateCountdown = () => {
+            setRemainingSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+        };
+
+        updateCountdown();
+        const timer = setInterval(updateCountdown, 1000);
+
+        return () => clearInterval(timer);
+    }, [currentCall?.callId, currentCall?.state, currentCall?.ringDeadline]);
+
+    const handleAcceptCall = async () => {
+        const targetCall = currentCallRef.current;
+
+        if (!targetCall?.callId || acceptInProgressRef.current || isAcceptingCall || isRejectingCall) {
+            return;
+        }
+
+        const socket = getSignalingSocket();
+
+        if (!socket?.connected) {
+            setMediaError('Signaling server is disconnected. Please wait for reconnection.');
+            return;
+        }
+
+        acceptInProgressRef.current = true;
+        setIsAcceptingCall(true);
+        setMediaError('');
+
+        try {
+            if (!localStreamRef.current) {
+                const stream = await captureCallMedia();
+
+                if (currentCallRef.current?.callId !== targetCall.callId) {
+                    stopMediaStream(stream);
+                    return;
+                }
+
+                localStreamRef.current = stream;
+                setLocalStream(stream);
+            }
+
+            const result = await signalingRequest(socket, 'call:accept', {
+                requestId: uuidv4(),
+                callId: targetCall.callId,
+            });
+
+            const acceptedCall = extractCallObject(result);
+
+            if (currentCallRef.current?.callId === targetCall.callId) {
+                const updatedCall = {
+                    ...currentCallRef.current,
+                    ...(acceptedCall || {}),
+                    state:
+                        acceptedCall?.state ||
+                        (currentCallRef.current?.state === 'RINGING'
+                            ? 'ACCEPTED'
+                            : currentCallRef.current?.state),
+                };
+                currentCallRef.current = updatedCall;
+                setCurrentCall(updatedCall);
+            }
+        } catch (error) {
+            console.error('[Receiver] Unable to accept call:', error);
+
+            if (mediaStartedCallIdRef.current !== targetCall.callId) {
+                stopMediaStream(localStreamRef.current);
+                localStreamRef.current = null;
+                setLocalStream(null);
+            }
+
+            setMediaError(error?.message || 'Unable to accept the incoming call.');
+        } finally {
+            acceptInProgressRef.current = false;
+            setIsAcceptingCall(false);
+        }
+    };
+
+    const handleRejectCall = async () => {
+        const targetCall = currentCallRef.current;
+
+        if (!targetCall?.callId || isRejectingCall || isAcceptingCall) {
+            return;
+        }
+
+        const socket = getSignalingSocket();
+
+        if (!socket?.connected) {
+            setMediaError('Signaling server is disconnected. Please wait for reconnection.');
+            return;
+        }
+
+        setIsRejectingCall(true);
+        setMediaError('');
+
+        try {
+            await signalingRequest(socket, 'call:reject', {
+                requestId: uuidv4(),
+                callId: targetCall.callId,
+            });
+
+            currentCallRef.current = null;
+            setCurrentCall(null);
+            cleanupReceiverMedia();
+        } catch (error) {
+            console.error('[Receiver] Unable to reject call:', error);
+            setMediaError(error?.message || 'Unable to reject the incoming call.');
+        } finally {
+            setIsRejectingCall(false);
+        }
+    };
+
+    const handleEndCall = async () => {
+        const targetCall = currentCallRef.current;
+
+        if (!targetCall?.callId || isEndingCall) {
+            return;
+        }
+
+        const socket = getSignalingSocket();
+
+        if (!socket?.connected) {
+            setMediaError('Signaling server is disconnected.');
+            return;
+        }
+
+        setIsEndingCall(true);
+        setMediaError('');
+
+        try {
+            await signalingRequest(socket, 'call:end', {
+                requestId: uuidv4(),
+                callId: targetCall.callId,
+            });
+
+            currentCallRef.current = null;
+            setCurrentCall(null);
+            cleanupReceiverMedia();
+        } catch (error) {
+            console.error('[Receiver] Unable to end call:', error);
+            setMediaError(error?.message || 'Unable to end the call.');
+        } finally {
+            setIsEndingCall(false);
+        }
+    };
+
+    const toggleMic = () => {
+        setIsMicMuted((prev) => !prev);
+    };
+
+    const toggleCamera = () => {
+        setIsCameraOff((prev) => !prev);
+    };
+
+    const flipCamera = () => {
+        localStreamRef.current?.getVideoTracks?.().forEach((track) => {
+            track._switchCamera?.();
+        });
+    };
 
     const handleLogout = async () => {
         if (loggingOut) return;
@@ -501,6 +810,8 @@ const useReceiverCall = () => {
         setLoggingOut(true);
 
         try {
+            cleanupReceiverMedia();
+
             const socket = getSignalingSocket();
 
             if (socket?.connected) {
@@ -532,6 +843,22 @@ const useReceiverCall = () => {
         receiverStatus,
         waitingCalls,
         currentCall,
+        remainingSeconds,
+        isAcceptingCall,
+        isRejectingCall,
+        isEndingCall,
+        localStream,
+        remoteStream,
+        mediaStatus,
+        mediaError,
+        isMicMuted,
+        isCameraOff,
+        handleAcceptCall,
+        handleRejectCall,
+        handleEndCall,
+        toggleMic,
+        toggleCamera,
+        flipCamera,
         handleLogout,
     };
 };

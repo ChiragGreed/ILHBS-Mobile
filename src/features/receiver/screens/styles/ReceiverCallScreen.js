@@ -10,6 +10,7 @@ export const COLORS = {
     brandPrimaryGlow: 'rgba(59, 102, 163, 0.45)',
 
     skyAccent: '#38BDF8',
+    callAmber: '#FBBF24',
     verifiedBg: '#E0F2FE',
     verifiedText: '#0369A1',
 
@@ -17,6 +18,14 @@ export const COLORS = {
     liveBorder: '#A7F3D0',
     liveText: '#047857',
     liveDot: '#10B981',
+
+    warningBg: '#FFF7ED',
+    warningBorder: '#FED7AA',
+    warningText: '#B45309',
+    warningPillText: '#9A3412',
+    warningDot: '#D97706',
+
+    acceptEmerald: '#047857',
 
     textDark: '#0F172A',
     textLabel: '#334155',
@@ -91,6 +100,36 @@ export const LogoutIcon = ({ color = COLORS.errorText, size = 18 }) => (
         <Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
         <Polyline points="16 17 21 12 16 7" />
         <Line x1="21" y1="12" x2="9" y2="12" />
+    </Svg>
+);
+
+export const PhoneCallIcon = ({ color = COLORS.callAmber, size = 30 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Path d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+    </Svg>
+);
+
+export const PhoneOffIcon = ({ color = COLORS.textLabel, size = 17 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Path d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z" />
     </Svg>
 );
 
@@ -191,6 +230,16 @@ export const styles = StyleSheet.create({
         fontWeight: '600',
         color: COLORS.liveText,
     },
+    liveConnectionPillPending: {
+        backgroundColor: COLORS.warningBg,
+        borderColor: COLORS.warningBorder,
+    },
+    liveConnectionDotPending: {
+        backgroundColor: COLORS.warningDot,
+    },
+    liveConnectionTextPending: {
+        color: COLORS.warningPillText,
+    },
 
     /* Context Bar */
     contextBar: {
@@ -227,6 +276,24 @@ export const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '500',
         color: COLORS.textMuted,
+    },
+    contextStateIncoming: {
+        color: COLORS.warningText,
+        fontWeight: '600',
+    },
+    errorBanner: {
+        backgroundColor: COLORS.errorBg,
+        borderWidth: 1,
+        borderColor: COLORS.errorBorder,
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+    },
+    errorBannerText: {
+        color: COLORS.errorText,
+        fontSize: 13,
+        fontWeight: '500',
+        lineHeight: 18,
     },
 
     /* Base Card */
@@ -298,7 +365,7 @@ export const styles = StyleSheet.create({
         color: COLORS.verifiedText,
     },
 
-    /* Dark Ready Stage Card */
+    /* Dark Ready & Incoming Call Stage Card */
     stageCard: {
         flexGrow: 1,
         minHeight: 360,
@@ -323,6 +390,30 @@ export const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    phoneBadgeWrapper: {
+        width: 88,
+        height: 88,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    pulseRing: {
+        position: 'absolute',
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        borderWidth: 1.5,
+        borderColor: 'rgba(251, 191, 36, 0.45)',
+    },
+    phoneCircle: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: 'rgba(255, 255, 255, 0.10)',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.16)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     stageTextGroup: {
         alignItems: 'center',
         gap: 8,
@@ -341,6 +432,139 @@ export const styles = StyleSheet.create({
         color: '#CBD5E1',
         textAlign: 'center',
         lineHeight: 20,
+    },
+    countdownSection: {
+        alignItems: 'center',
+        gap: 14,
+        paddingTop: 2,
+    },
+    countdownPill: {
+        paddingHorizontal: 16,
+        paddingVertical: 7,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: 'rgba(148, 163, 184, 0.35)',
+        backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    },
+    countdownText: {
+        fontSize: 13.5,
+        fontWeight: '500',
+        color: COLORS.pageBg,
+        fontVariant: ['tabular-nums'],
+    },
+    waitingDotsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    waitingDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+    },
+    waitingDotAccent: {
+        backgroundColor: COLORS.callAmber,
+    },
+    waitingDotMuted: {
+        backgroundColor: COLORS.textPlaceholder,
+    },
+
+    /* Incoming Call Actions Card */
+    detailsActionCard: {
+        gap: 14,
+    },
+    callSummaryRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        gap: 12,
+    },
+    callSummaryLeft: {
+        flex: 1,
+        gap: 3,
+    },
+    callSummaryTitle: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: COLORS.textDark,
+        lineHeight: 22,
+    },
+    callSummaryMeta: {
+        fontSize: 13.5,
+        fontWeight: '400',
+        color: COLORS.textMuted,
+        fontVariant: ['tabular-nums'],
+        lineHeight: 19,
+    },
+    ringingBadge: {
+        paddingHorizontal: 11,
+        paddingVertical: 5,
+        borderRadius: 999,
+        backgroundColor: COLORS.warningBg,
+        borderWidth: 1,
+        borderColor: COLORS.warningBorder,
+    },
+    ringingBadgeText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: COLORS.warningText,
+    },
+    actionButtonsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    rejectButton: {
+        flex: 1,
+        height: 46,
+        borderRadius: 12,
+        backgroundColor: COLORS.cardBg,
+        borderWidth: 1,
+        borderColor: COLORS.inputBorder,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    rejectButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: COLORS.textLabel,
+    },
+    acceptButton: {
+        flex: 1,
+        height: 46,
+        borderRadius: 12,
+        backgroundColor: COLORS.acceptEmerald,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        ...cardShadow,
+    },
+    acceptButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: COLORS.white,
+    },
+    endCallButton: {
+        height: 46,
+        borderRadius: 12,
+        backgroundColor: COLORS.errorBg,
+        borderWidth: 1,
+        borderColor: COLORS.errorBorder,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    endCallButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: COLORS.errorText,
+    },
+    actionButtonDisabled: {
+        opacity: 0.6,
     },
 
     /* Bottom Receiver Connection Card */
@@ -378,6 +602,13 @@ export const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '600',
         color: COLORS.liveText,
+    },
+    activeBadgePending: {
+        backgroundColor: COLORS.warningBg,
+        borderColor: COLORS.warningBorder,
+    },
+    activeBadgeTextPending: {
+        color: COLORS.warningPillText,
     },
 
     /* Footer Note & Sign Out */
