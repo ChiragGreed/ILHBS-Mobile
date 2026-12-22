@@ -2,8 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import 'react-native-get-random-values';
-import { v4 as uuidv4 } from 'uuid';
+
 import useAuth from '../../auth/hooks/useAuth';
+import 'react-native-get-random-values';
+
+import { v4 as uuidv4 } from 'uuid';
+import { RTCView } from 'react-native-webrtc';
+import { captureCallMedia, stopMediaStream } from '../../caller/services/mediaCaptureService';
+import { WebRTCSession } from '../../caller/services/webrtcSessionService';
+
 import { connectSignaling, disconnectSignaling, getSignalingSocket } from '../../caller/services/signalingService';
 import { signalingRequest } from '../../caller/utils/signalingRequest';
 
@@ -237,9 +244,11 @@ const useReceiverCall = () => {
 
             console.log('[Receiver] Incoming call:', incomingCall);
 
+            cleanupReceiverMedia();
+
             currentCallRef.current = incomingCall;
             setCurrentCall(incomingCall);
-            setConnectionError('');
+            setMediaError('');
         };
 
         // Queue changes pushed by the backend.
@@ -258,27 +267,139 @@ const useReceiverCall = () => {
         };
 
         // An accepted call can be restored through call:sync.
-        const handleCallAccepted = (accepted) => {
+        const handleCallAccepted = async (accepted) => {
             const acceptedCall = accepted?.call;
 
             if (!acceptedCall?.callId) return;
 
-            if (acceptedCall.receiverEndpointId && acceptedCall.receiverEndpointId !== identity.assignedReceiverId) { return; }
+            // Only handle calls assigned to this receiver.
+            if (
+                acceptedCall.receiverEndpointId &&
+                acceptedCall.receiverEndpointId !== identity.assignedReceiverId
+            ) {
+                return;
+            }
+
+            const existingCall = currentCallRef.current;
+
+            // Ignore unrelated calls.
+            if (
+                existingCall &&
+                existingCall.callId !== acceptedCall.callId
+            ) {
+                return;
+            }
+
+            console.log('[Receiver] Server confirmed acceptance:', accepted);
 
             currentCallRef.current = acceptedCall;
             setCurrentCall(acceptedCall);
 
-            console.log('[Receiver] Call accepted:', accepted);
+            if (mediaStartedCallIdRef.current === acceptedCall.callId) {
+                return;
+            }
+
+            // Prevent duplicate WebRTC sessions if the event arrives more than once.
+            mediaStartedCallIdRef.current = acceptedCall.callId;
+
+            try {
+                setMediaStatus('starting');
+                setMediaError('');
+
+                // Normally already captured before call:accept.
+                // This fallback also supports restoring an accepted call
+                // after a Socket.IO reconnection.
+                let stream = localStreamRef.current;
+
+                if (!stream) {
+                    stream = await captureCallMedia();
+
+                    if (
+                        currentCallRef.current?.callId !== acceptedCall.callId
+                    ) {
+                        stopMediaStream(stream);
+                        mediaStartedCallIdRef.current = null;
+                        return;
+                    }
+
+                    localStreamRef.current = stream;
+                    setLocalStream(stream);
+                }
+
+                console.log('[Receiver] Starting WebRTC session');
+
+                const session = new WebRTCSession({
+                    socket,
+                    call: acceptedCall,
+
+                    // The backend identifies the receiver as the polite peer.
+                    polite: accepted.polite,
+
+                    onRemoteStream: (stream) => {
+                        if (currentCallRef.current?.callId !== acceptedCall.callId) {
+                            return;
+                        }
+
+                        console.log('[Receiver] Remote stream received');
+                        setRemoteStream(stream);
+                    },
+
+                    onStatus: (status) => {
+                        console.log('[Receiver] WebRTC status:', status);
+                        setMediaStatus(status);
+                    },
+
+                    onError: (message) => {
+                        console.error('[Receiver] WebRTC error:', message);
+                        setMediaError(message);
+                    },
+                });
+
+                webRTCSessionRef.current = session;
+
+                await session.start(stream);
+
+            } catch (error) {
+                console.error(
+                    '[Receiver] Failed to start WebRTC:',
+                    error
+                );
+
+                mediaStartedCallIdRef.current = null;
+
+                setMediaStatus('failed');
+                setMediaError(
+                    error?.message || 'Unable to start the video call.'
+                );
+            }
         };
 
         const handleCallEnded = (endedCall) => {
-            if (currentCallRef.current?.callId !== endedCall?.callId) { return; }
+            if (
+                currentCallRef.current?.callId !== endedCall?.callId
+            ) {
+                return;
+            }
 
             console.log('[Receiver] Call ended:', endedCall);
 
             currentCallRef.current = null;
             setCurrentCall(null);
+
+            cleanupReceiverMedia();
+
+            console.log('[Receiver] End reason:', endedCall.reason);
         };
+
+        useEffect(() => {
+            localStream?.getAudioTracks?.().forEach((track) => {
+                track.enabled = !isMicMuted;
+            });
+
+            localStream?.getVideoTracks?.().forEach((track) => {
+                track.enabled = !isCameraOff;
+            });
+        }, [localStream, isMicMuted, isCameraOff]);
 
         // Register listeners before starting registration.
         socket.on('connect', handleConnect);

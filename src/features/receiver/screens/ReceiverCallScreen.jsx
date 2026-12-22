@@ -35,6 +35,47 @@ const ReceiverCallScreen = () => {
     const receiverSubLabel = identity.assignedReceiverId ? `${receiverRoleLabel} · ${identity.assignedReceiverId}` : receiverRoleLabel;
     const contextReceiverLabel = identity.assignedReceiverId || 'Inline';
 
+    const [isAcceptingCall, setIsAcceptingCall] = useState(false);
+    const [isRejectingCall, setIsRejectingCall] = useState(false);
+    const [isEndingCall, setIsEndingCall] = useState(false);
+
+    const [localStream, setLocalStream] = useState(null);
+    const [remoteStream, setRemoteStream] = useState(null);
+
+    const [mediaStatus, setMediaStatus] = useState('idle');
+    const [mediaError, setMediaError] = useState('');
+
+    const [isMicMuted, setIsMicMuted] = useState(false);
+    const [isCameraOff, setIsCameraOff] = useState(false);
+
+    const webRTCSessionRef = useRef(null);
+    const localStreamRef = useRef(null);
+
+    const mediaStartedCallIdRef = useRef(null);
+    const acceptInProgressRef = useRef(false);
+
+
+    const cleanupReceiverMedia = useCallback(() => {
+        console.log('[Receiver] Cleaning up media session');
+
+        webRTCSessionRef.current?.close();
+        webRTCSessionRef.current = null;
+
+        stopMediaStream(localStreamRef.current);
+        localStreamRef.current = null;
+
+        mediaStartedCallIdRef.current = null;
+
+        setLocalStream(null);
+        setRemoteStream(null);
+
+        setMediaStatus('idle');
+        setMediaError('');
+
+        setIsMicMuted(false);
+        setIsCameraOff(false);
+    }, []);
+
     const isOnline = connectionStatus === 'online';
 
     const connectionLabel = connectionStatus === 'online' ? 'Receiver online'
