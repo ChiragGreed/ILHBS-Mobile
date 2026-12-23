@@ -6,9 +6,11 @@ import { v4 as uuidv4 } from 'uuid';
 
 import useAuth from '../../auth/hooks/useAuth';
 import { captureCallMedia, stopMediaStream } from '../../caller/services/mediaCaptureService';
+import { checkMediaPermissions, requestMediaPermissions } from '../../caller/services/mediaPermissionService';
 import { WebRTCSession } from '../../caller/services/webrtcSessionService';
 import { connectSignaling, disconnectSignaling, getSignalingSocket } from '../../caller/services/signalingService';
 import { signalingRequest } from '../../caller/utils/signalingRequest';
+import { refreshCallSessionApi } from '../../auth/services/authApi';
 
 const extractCallObject = (payload) => {
     const rawCall = payload?.data?.call || payload?.call || payload?.data || payload || null;
@@ -78,8 +80,11 @@ const useReceiverCall = () => {
 
     const webRTCSessionRef = useRef(null);
     const localStreamRef = useRef(null);
-    const mediaStartedCallIdRef = useRef(null);
+    const mediaSessionRef = useRef(null);
     const acceptInProgressRef = useRef(false);
+    const rejectInProgressRef = useRef(false);
+    const endInProgressRef = useRef(false);
+    const refreshInProgressRef = useRef(false);
 
     const sessionExpiryAlertShown = useRef(false);
 
@@ -92,7 +97,7 @@ const useReceiverCall = () => {
         stopMediaStream(localStreamRef.current);
         localStreamRef.current = null;
 
-        mediaStartedCallIdRef.current = null;
+        mediaSessionRef.current = null;
 
         setLocalStream(null);
         setRemoteStream(null);
@@ -136,6 +141,55 @@ const useReceiverCall = () => {
             mounted = false;
         };
     }, [getCurrentIdentityHandler, router]);
+
+    useEffect(() => {
+        const callId = currentCall?.callId;
+        const state = currentCall?.state;
+
+        if (
+            !callId ||
+            !['ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING'].includes(state)
+        ) {
+            return undefined;
+        }
+
+        let disposed = false;
+
+        const refresh = async () => {
+            if (disposed || refreshInProgressRef.current) return;
+
+            refreshInProgressRef.current = true;
+            try {
+                const refreshedIdentity = await refreshCallSessionApi(callId);
+                if (!disposed) {
+                    setIdentity((previous) => previous
+                        ? { ...previous, ...refreshedIdentity }
+                        : refreshedIdentity
+                    );
+                }
+            } catch (error) {
+                if (!disposed) {
+                    const status = error?.response?.status;
+                    if (status === 401) {
+                        setMediaError('Your active-call session expired. Please sign in again.');
+                    } else {
+                        console.warn('[Receiver] Active-call session refresh failed:', error?.message);
+                    }
+                }
+            } finally {
+                refreshInProgressRef.current = false;
+            }
+        };
+
+        void refresh();
+        const timer = setInterval(refresh, 60000);
+
+        return () => {
+            disposed = true;
+            clearInterval(timer);
+            refreshInProgressRef.current = false;
+        };
+    }, [currentCall?.callId, currentCall?.state]);
 
     useEffect(() => {
         if (!identity || identity.role !== 'RECEIVER') {
@@ -399,12 +453,22 @@ const useReceiverCall = () => {
             currentCallRef.current = mergedAcceptedCall;
             setCurrentCall(mergedAcceptedCall);
 
-            if (mediaStartedCallIdRef.current === mergedAcceptedCall.callId) {
+            const generation = mergedAcceptedCall.generation ?? 0;
+            const existingSession = mediaSessionRef.current;
+
+            if (
+                existingSession?.callId === mergedAcceptedCall.callId &&
+                existingSession.generation === generation &&
+                webRTCSessionRef.current
+            ) {
                 return;
             }
 
             // Prevent duplicate WebRTC sessions if the event arrives more than once.
-            mediaStartedCallIdRef.current = mergedAcceptedCall.callId;
+            mediaSessionRef.current = {
+                callId: mergedAcceptedCall.callId,
+                generation,
+            };
 
             try {
                 setMediaStatus('starting');
@@ -423,7 +487,7 @@ const useReceiverCall = () => {
                         currentCallRef.current?.callId !== mergedAcceptedCall.callId
                     ) {
                         stopMediaStream(stream);
-                        mediaStartedCallIdRef.current = null;
+                        mediaSessionRef.current = null;
                         return;
                     }
 
@@ -462,7 +526,15 @@ const useReceiverCall = () => {
 
                 webRTCSessionRef.current = session;
 
-                await session.start(stream);
+                const started = await session.start(stream);
+                if (!started) {
+                    mediaSessionRef.current = null;
+                    webRTCSessionRef.current = null;
+                    stopMediaStream(localStreamRef.current);
+                    localStreamRef.current = null;
+                    setLocalStream(null);
+                    setMediaStatus('failed');
+                }
 
             } catch (error) {
                 console.error(
@@ -470,7 +542,7 @@ const useReceiverCall = () => {
                     error
                 );
 
-                mediaStartedCallIdRef.current = null;
+                mediaSessionRef.current = null;
 
                 setMediaStatus('failed');
                 setMediaError(
@@ -523,6 +595,12 @@ const useReceiverCall = () => {
                 'Unable to continue the call.';
 
             console.warn('[Receiver] Call error:', errorMessage);
+            acceptInProgressRef.current = false;
+            rejectInProgressRef.current = false;
+            endInProgressRef.current = false;
+            setIsAcceptingCall(false);
+            setIsRejectingCall(false);
+            setIsEndingCall(false);
             setMediaError(errorMessage);
         };
 
@@ -674,11 +752,31 @@ const useReceiverCall = () => {
         setMediaError('');
 
         try {
+            await requestMediaPermissions();
+            const permissions = await checkMediaPermissions();
+
+            if (!permissions.allGranted) {
+                const missing = [];
+                if (!permissions.cameraGranted) missing.push('camera');
+                if (!permissions.microphoneGranted) missing.push('microphone');
+
+                const permissionMessage = missing.length === 2
+                    ? 'Camera and microphone access are required. Enable both permissions in device settings, then retry.'
+                    : `${missing[0]} access is required. Enable ${missing[0]} permission in device settings, then retry.`;
+
+                setMediaError(permissionMessage);
+                acceptInProgressRef.current = false;
+                setIsAcceptingCall(false);
+                return;
+            }
+
             if (!localStreamRef.current) {
                 const stream = await captureCallMedia();
 
                 if (currentCallRef.current?.callId !== targetCall.callId) {
                     stopMediaStream(stream);
+                    acceptInProgressRef.current = false;
+                    setIsAcceptingCall(false);
                     return;
                 }
 
@@ -709,7 +807,7 @@ const useReceiverCall = () => {
         } catch (error) {
             console.error('[Receiver] Unable to accept call:', error);
 
-            if (mediaStartedCallIdRef.current !== targetCall.callId) {
+            if (mediaSessionRef.current?.callId !== targetCall.callId) {
                 stopMediaStream(localStreamRef.current);
                 localStreamRef.current = null;
                 setLocalStream(null);
@@ -725,7 +823,7 @@ const useReceiverCall = () => {
     const handleRejectCall = async () => {
         const targetCall = currentCallRef.current;
 
-        if (!targetCall?.callId || isRejectingCall || isAcceptingCall) {
+        if (!targetCall?.callId || rejectInProgressRef.current || isRejectingCall || isAcceptingCall) {
             return;
         }
 
@@ -736,6 +834,7 @@ const useReceiverCall = () => {
             return;
         }
 
+        rejectInProgressRef.current = true;
         setIsRejectingCall(true);
         setMediaError('');
 
@@ -752,6 +851,7 @@ const useReceiverCall = () => {
             console.error('[Receiver] Unable to reject call:', error);
             setMediaError(error?.message || 'Unable to reject the incoming call.');
         } finally {
+            rejectInProgressRef.current = false;
             setIsRejectingCall(false);
         }
     };
@@ -759,7 +859,7 @@ const useReceiverCall = () => {
     const handleEndCall = async () => {
         const targetCall = currentCallRef.current;
 
-        if (!targetCall?.callId || isEndingCall) {
+        if (!targetCall?.callId || endInProgressRef.current || isEndingCall) {
             return;
         }
 
@@ -770,6 +870,7 @@ const useReceiverCall = () => {
             return;
         }
 
+        endInProgressRef.current = true;
         setIsEndingCall(true);
         setMediaError('');
 
@@ -786,6 +887,7 @@ const useReceiverCall = () => {
             console.error('[Receiver] Unable to end call:', error);
             setMediaError(error?.message || 'Unable to end the call.');
         } finally {
+            endInProgressRef.current = false;
             setIsEndingCall(false);
         }
     };

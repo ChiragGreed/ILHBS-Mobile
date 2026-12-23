@@ -25,6 +25,10 @@ export class WebRTCSession {
 
         this.generation = call.generation ?? 0;
         this.remoteGeneration = -1;
+        this.recoveryTimer = null;
+        this.recoveryDeadlineTimer = null;
+        this.credentialRefreshTimer = null;
+        this.restartAttempts = 0;
 
         this.makingOffer = false;
         this.ignoreOffer = false;
@@ -56,6 +60,20 @@ export class WebRTCSession {
                 throw new Error('Invalid ICE server configuration.');
             }
 
+            if (
+                typeof data.expiresAt === 'number' &&
+                this.polite === false &&
+                data.iceServers.some((server) => (
+                    (server.urls || []).some((url) => /^turns?:/i.test(url))
+                ))
+            ) {
+                clearTimeout(this.credentialRefreshTimer);
+                this.credentialRefreshTimer = setTimeout(
+                    this.refreshCredentials.bind(this),
+                    Math.max(1000, data.expiresAt - Date.now() - 60000)
+                );
+            }
+
             return {
                 iceServers: data.iceServers,
                 iceTransportPolicy: data.iceTransportPolicy || 'all',
@@ -75,7 +93,7 @@ export class WebRTCSession {
         try {
             const configuration = await this.getIceConfiguration();
 
-            if (this.disposed) return;
+            if (this.disposed) return false;
 
             const pc = new RTCPeerConnection(configuration);
             this.peerConnection = pc;
@@ -157,10 +175,13 @@ export class WebRTCSession {
                 this.onStatus?.(state);
 
                 if (state === 'connected') {
+                    this.restartAttempts = 0;
+                    clearTimeout(this.recoveryTimer);
+                    clearTimeout(this.recoveryDeadlineTimer);
                     this.reportConnectionState('connected');
-                } else if (state === 'failed') {
+                } else if (state === 'disconnected' || state === 'failed') {
                     this.reportConnectionState('failed');
-                    this.fail(new Error('WebRTC connection failed.'));
+                    this.scheduleRecovery();
                 }
             };
 
@@ -174,8 +195,15 @@ export class WebRTCSession {
             for (const action of this.eventQueue.splice(0)) {
                 this.enqueue(action);
             }
+
+            this.recoveryDeadlineTimer = setTimeout(() => {
+                this.scheduleRecovery();
+            }, 25000);
+
+            return true;
         } catch (error) {
             this.fail(error);
+            return false;
         }
     }
 
@@ -339,6 +367,74 @@ export class WebRTCSession {
     handleSocketReconnect() {
         // A reconnect does not itself mean the media connection is restored.
         this.onStatus?.('reconnecting');
+
+        const state = this.peerConnection?.connectionState;
+        if (state === 'connected') {
+            this.reportConnectionState('connected');
+        } else if (state === 'disconnected' || state === 'failed') {
+            this.scheduleRecovery();
+        }
+    }
+
+    scheduleRecovery() {
+        if (this.disposed) return;
+
+        clearTimeout(this.recoveryTimer);
+        this.recoveryTimer = setTimeout(() => {
+            if (this.disposed || this.peerConnection?.connectionState === 'connected') return;
+
+            if (!this.socket.connected) {
+                this.scheduleRecovery();
+                return;
+            }
+
+            if (this.restartAttempts >= 2) {
+                this.fail(new Error('WebRTC connection recovery failed.'));
+                return;
+            }
+
+            this.restartAttempts++;
+
+            // Shared recovery is initiated only by the designated impolite peer.
+            // The receiver is polite and will apply the resulting call:updated.
+            if (!this.polite) {
+                this.send('call:restart', {}).catch((error) => {
+                    console.error('Unable to restart WebRTC negotiation:', error);
+                    this.scheduleRecovery();
+                });
+            }
+
+            clearTimeout(this.recoveryDeadlineTimer);
+            this.recoveryDeadlineTimer = setTimeout(() => {
+                this.scheduleRecovery();
+            }, 12000);
+        }, 3000);
+    }
+
+    refreshCredentials() {
+        if (this.disposed) return;
+
+        if (
+            !this.socket.connected ||
+            this.peerConnection?.connectionState !== 'connected' ||
+            this.peerConnection?.signalingState !== 'stable'
+        ) {
+            this.credentialRefreshTimer = setTimeout(
+                this.refreshCredentials.bind(this),
+                10000
+            );
+            return;
+        }
+
+        this.send('call:restart', {}).catch((error) => {
+            if (!this.disposed) {
+                console.error('Unable to refresh TURN credentials:', error);
+                this.credentialRefreshTimer = setTimeout(
+                    this.refreshCredentials.bind(this),
+                    10000
+                );
+            }
+        });
     }
 
     async reportConnectionState(state) {
@@ -374,6 +470,12 @@ export class WebRTCSession {
         if (this.disposed) return;
 
         this.disposed = true;
+        clearTimeout(this.recoveryTimer);
+        clearTimeout(this.recoveryDeadlineTimer);
+        clearTimeout(this.credentialRefreshTimer);
+        this.recoveryTimer = null;
+        this.recoveryDeadlineTimer = null;
+        this.credentialRefreshTimer = null;
 
         this.socket.off('call:offer', this.handleOffer);
         this.socket.off('call:answer', this.handleAnswer);

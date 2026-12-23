@@ -1,4 +1,6 @@
 import axios from 'axios';
+import 'react-native-get-random-values';
+import { v4 as uuidv4 } from 'uuid';
 
 const api = axios.create({
     baseURL: 'https://ilhbs-app.dialit.co.in/api/auth',
@@ -96,4 +98,22 @@ export const getCurrentIdentityApi = async () => {
         if (error.response?.status === 401) { return null; }
         throw error;
     }
+};
+
+export const refreshCallSessionApi = async (callId) => {
+    const callsApi = axios.create({
+        baseURL: 'https://ilhbs-app.dialit.co.in/api/calls',
+        withCredentials: true,
+        headers: {
+            'Origin': 'https://ilhbs-app.dialit.co.in',
+            'Content-Type': 'application/json',
+            'x-calling-app-request': '1'
+        }
+    });
+
+    const response = await callsApi.post(
+        `/${encodeURIComponent(callId)}/session/refresh`,
+        { requestId: uuidv4() }
+    );
+    return response.data;
 };
