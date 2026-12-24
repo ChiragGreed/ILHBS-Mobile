@@ -11,6 +11,7 @@ import { WebRTCSession } from '../../caller/services/webrtcSessionService';
 import { connectSignaling, disconnectSignaling, getSignalingSocket } from '../../caller/services/signalingService';
 import { signalingRequest } from '../../caller/utils/signalingRequest';
 import { refreshCallSessionApi } from '../../auth/services/authApi';
+import { CONSENT_TYPES, submitReceiverConsents, getAcceptedReceiverConsents } from '../services/receiverConsentApi';
 
 const extractCallObject = (payload) => {
     const rawCall = payload?.data?.call || payload?.call || payload?.data || payload || null;
@@ -57,6 +58,18 @@ const useReceiverCall = () => {
     const [connectionStatus, setConnectionStatus] = useState('connecting');
     const [connectionError, setConnectionError] = useState('');
     const [receiverStatus, setReceiverStatus] = useState(null);
+
+    const [isSubmittingConsent, setIsSubmittingConsent] = useState(false);
+    const [submittingConsentType, setSubmittingConsentType] = useState(null);
+
+    const [submittedConsentTypes, setSubmittedConsentTypes] = useState([]);
+    const [acceptedConsents, setAcceptedConsents] = useState([]);
+
+    const [consentError, setConsentError] = useState('');
+    const [consentNotice, setConsentNotice] = useState('');
+    const [acceptedConsentError, setAcceptedConsentError] = useState('');
+
+    const consentSubmitInProgressRef = useRef(false);
 
     const [waitingCalls, setWaitingCalls] = useState([]);
     const [currentCall, setCurrentCall] = useState(null);
@@ -733,6 +746,80 @@ const useReceiverCall = () => {
         return () => clearInterval(timer);
     }, [currentCall?.callId, currentCall?.state, currentCall?.ringDeadline]);
 
+
+    useEffect(() => {
+        const callId = currentCall?.callId;
+        const callState = currentCall?.state;
+
+        const activeStates = ['ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING'];
+
+        if (!callId || !currentCall?.callReference || !activeStates.includes(callState)) { return undefined; }
+
+        let disposed = false;
+        let requesting = false;
+
+        const refreshAcceptedConsents = async () => {
+            if (disposed || requesting) return;
+
+            requesting = true;
+
+            try {
+                const consents = await getAcceptedReceiverConsents(callId);
+
+                if (
+                    !disposed &&
+                    currentCallRef.current?.callId === callId
+                ) {
+                    setAcceptedConsents(consents);
+                    setAcceptedConsentError('');
+                }
+            } catch (error) {
+                if (!disposed) {
+                    setAcceptedConsentError(
+                        error?.response?.data?.error?.message ||
+                        error?.response?.data?.message ||
+                        error?.message ||
+                        'Unable to check consent acceptance.'
+                    );
+                }
+            } finally {
+                requesting = false;
+            }
+        };
+
+        // Fetch immediately when the active call becomes available.
+        void refreshAcceptedConsents();
+
+        const timer = setInterval(
+            refreshAcceptedConsents,
+            10000
+        );
+
+        return () => {
+            disposed = true;
+            clearInterval(timer);
+        };
+
+    }, [
+        currentCall?.callId,
+        currentCall?.state,
+        currentCall?.callReference,
+    ]);
+
+    useEffect(() => {
+        setSubmittedConsentTypes([]);
+        setAcceptedConsents([]);
+
+        setConsentError('');
+        setConsentNotice('');
+        setAcceptedConsentError('');
+
+        setIsSubmittingConsent(false);
+        setSubmittingConsentType(null);
+
+        consentSubmitInProgressRef.current = false;
+    }, [currentCall?.callId]);
+
     const handleAcceptCall = async () => {
         const targetCall = currentCallRef.current;
 
@@ -892,6 +979,90 @@ const useReceiverCall = () => {
         }
     };
 
+    const handleSubmitReceiverConsent = async (consentType) => {
+        const targetCall = currentCallRef.current;
+        const activeStates = ['ACCEPTED', 'CONNECTING', 'CONNECTED', 'RECONNECTING'];
+
+        if (!targetCall?.callId || !targetCall?.callReference || !activeStates.includes(targetCall.state)) {
+            setConsentError(
+                'Consent submission requires an active baggage call.'
+            );
+            return;
+        }
+
+        if (consentSubmitInProgressRef.current) return;
+
+        const validTypes = Object.values(CONSENT_TYPES);
+
+        if (!validTypes.includes(consentType)) {
+            setConsentError('Invalid consent type.');
+            return;
+        }
+
+        consentSubmitInProgressRef.current = true;
+
+        setIsSubmittingConsent(true);
+        setSubmittingConsentType(consentType);
+        setConsentError('');
+        setConsentNotice('');
+
+        try {
+            const result = await submitReceiverConsents(
+                targetCall.callId,
+                [consentType]
+            );
+
+            // Ignore responses belonging to a previous call.
+            if (
+                currentCallRef.current?.callId !== targetCall.callId
+            ) {
+                return;
+            }
+
+            const submittedTypes = result.map((item) => item.type);
+
+            setSubmittedConsentTypes((previous) => [
+                ...new Set([...previous, ...submittedTypes]),
+            ]);
+
+            const labels = {
+                [CONSENT_TYPES.DISPOSE]: 'Disposal',
+                [CONSENT_TYPES.HANDOVER]: 'Handover',
+                [CONSENT_TYPES.CLEAR]: 'Clear',
+            };
+
+            setConsentNotice(
+                `${labels[consentType]} consent sent to Airline. You can resend it if needed.`
+            );
+
+        } catch (error) {
+            console.error(
+                '[Receiver] Consent submission failed:',
+                error
+            );
+
+            if (
+                currentCallRef.current?.callId === targetCall.callId
+            ) {
+                setConsentError(
+                    error?.response?.data?.error?.message ||
+                    error?.response?.data?.message ||
+                    error?.message ||
+                    'Unable to submit passenger consent.'
+                );
+            }
+        } finally {
+            consentSubmitInProgressRef.current = false;
+
+            if (
+                currentCallRef.current?.callId === targetCall.callId
+            ) {
+                setIsSubmittingConsent(false);
+                setSubmittingConsentType(null);
+            }
+        }
+    };
+
     const toggleMic = () => {
         setIsMicMuted((prev) => !prev);
     };
@@ -955,6 +1126,14 @@ const useReceiverCall = () => {
         mediaError,
         isMicMuted,
         isCameraOff,
+        isSubmittingConsent,
+        submittingConsentType,
+        submittedConsentTypes,
+        acceptedConsents,
+        consentError,
+        consentNotice,
+        acceptedConsentError,
+        handleSubmitReceiverConsent,
         handleAcceptCall,
         handleRejectCall,
         handleEndCall,

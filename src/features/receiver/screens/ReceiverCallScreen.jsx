@@ -42,6 +42,16 @@ const ReceiverCallScreen = () => {
         mediaError,
         isMicMuted,
         isCameraOff,
+        isSubmittingConsent,
+        submittingConsentType,
+        submittedConsentTypes,
+        acceptedConsents,
+
+        consentError,
+        consentNotice,
+        acceptedConsentError,
+
+        handleSubmitReceiverConsent,
         handleAcceptCall,
         handleRejectCall,
         handleEndCall,
@@ -57,7 +67,6 @@ const ReceiverCallScreen = () => {
     const [controlsVisible, setControlsVisible] = useState(true);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [callDurationSeconds, setCallDurationSeconds] = useState(0);
-    const [selectedConsent, setSelectedConsent] = useState(null);
     const [isBoardingPassExpanded, setIsBoardingPassExpanded] = useState(false);
     const hideControlsTimerRef = useRef(null);
 
@@ -75,7 +84,6 @@ const ReceiverCallScreen = () => {
             setCallDurationSeconds(0);
             setIsFullscreen(false);
             setControlsVisible(true);
-            setSelectedConsent(null);
             setIsBoardingPassExpanded(false);
             return undefined;
         }
@@ -217,16 +225,10 @@ const ReceiverCallScreen = () => {
                 ? 'Standby'
                 : connectionLabel;
 
-    const footerNotice = isIncomingCall
-        ? isAcceptingCall
-            ? 'Call accepted. Starting secure audio/video connection.'
-            : isRejectingCall
-                ? 'Rejecting incoming call...'
-                : 'Incoming call'
-        : isCallActive
-            ? selectedConsent
-                ? `Passenger consent recorded: ${selectedConsent}.`
-                : `VR call active with ${callerDisplayName}.`
+    const footerNotice = isIncomingCall ? isAcceptingCall
+        ? 'Call accepted. Starting secure audio/video connection.' : isRejectingCall
+            ? 'Rejecting incoming call...' : 'Incoming call'
+        : isCallActive ? `VR call active with ${callerDisplayName}.`
             : 'VR App · Secure one-to-one assistance';
 
     const videoStageProps = {
@@ -487,9 +489,15 @@ const ReceiverCallScreen = () => {
                             />
 
                             <ReceiverConsentsCard
-                                selectedConsent={selectedConsent}
-                                onSelectConsent={setSelectedConsent}
-                                disabled={isEndingCall}
+                                isSubmittingConsent={isSubmittingConsent}
+                                submittingConsentType={submittingConsentType}
+                                submittedConsentTypes={submittedConsentTypes}
+                                acceptedConsents={acceptedConsents}
+                                consentError={consentError}
+                                consentNotice={consentNotice}
+                                acceptedConsentError={acceptedConsentError}
+                                onSubmitConsent={handleSubmitReceiverConsent}
+                                disabled={isEndingCall || !currentCall?.callReference}
                             />
                         </>
                     ) : (
