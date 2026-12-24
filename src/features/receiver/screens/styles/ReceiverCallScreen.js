@@ -50,6 +50,21 @@ export const COLORS = {
     errorBg: 'rgba(254, 226, 226, 0.90)',
     errorBorder: '#FECACA',
 
+    videoStageBg: '#0F172A',
+    videoSurface: '#1E293B',
+    videoOverlayBg: 'rgba(2, 6, 23, 0.55)',
+    videoDockBg: 'rgba(2, 6, 23, 0.88)',
+    videoControlBg: 'rgba(255, 255, 255, 0.12)',
+    videoBorder: 'rgba(255, 255, 255, 0.15)',
+    pipBorder: 'rgba(255, 255, 255, 0.85)',
+    endCallRose: '#E11D48',
+    endCallRoseBorder: 'rgba(251, 113, 133, 0.45)',
+    dockMutedBg: 'rgba(239, 68, 68, 0.24)',
+    dockMutedBorder: 'rgba(248, 113, 113, 0.55)',
+    dockMutedIcon: '#FCA5A5',
+    receiverDot: '#34D399',
+    selectedBorder: '#0F172A',
+
     white: '#FFFFFF',
 };
 
@@ -130,6 +145,128 @@ export const PhoneOffIcon = ({ color = COLORS.textLabel, size = 17 }) => (
         strokeLinejoin="round"
     >
         <Path d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z" />
+    </Svg>
+);
+
+export const MicIcon = ({ color = COLORS.white, size = 19 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+        <Path d="M19 10v2a7 7 0 01-14 0v-2" />
+        <Line x1="12" y1="19" x2="12" y2="23" />
+        <Line x1="8" y1="23" x2="16" y2="23" />
+    </Svg>
+);
+
+export const MicOffIcon = ({ color = COLORS.dockMutedIcon, size = 19 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Line x1="1" y1="1" x2="23" y2="23" />
+        <Path d="M9 9v3a3 3 0 005.12 2.12M15 9.34V4a3 3 0 00-5.94-.6" />
+        <Path d="M17 16.95A7 7 0 015 12v-2m14 0v2a7 7 0 01-.11 1.23" />
+        <Line x1="12" y1="19" x2="12" y2="23" />
+        <Line x1="8" y1="23" x2="16" y2="23" />
+    </Svg>
+);
+
+export const CameraIcon = ({ color = COLORS.white, size = 19 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Path d="M23 7l-7 5 7 5V7z" />
+        <Rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+    </Svg>
+);
+
+export const CameraOffIcon = ({ color = COLORS.dockMutedIcon, size = 19 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Path d="M16 16v1a2 2 0 01-2 2H3a2 2 0 01-2-2V7a2 2 0 012-2h2m5.66 0H14a2 2 0 012 2v3.34l1 1L23 7v10" />
+        <Line x1="1" y1="1" x2="23" y2="23" />
+    </Svg>
+);
+
+export const FlipCameraIcon = ({ color = COLORS.white, size = 19 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Path d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+        <Path d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+        <Path d="M16.5 10.5l1.5 1.5-1.5 1.5M7.5 15.5L6 14l1.5-1.5" />
+    </Svg>
+);
+
+export const MaximizeIcon = ({ color = COLORS.white, size = 16 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Polyline points="15 3 21 3 21 9" />
+        <Polyline points="9 21 3 21 3 15" />
+        <Line x1="21" y1="3" x2="14" y2="10" />
+        <Line x1="3" y1="21" x2="10" y2="14" />
+    </Svg>
+);
+
+export const MinimizeIcon = ({ color = COLORS.white, size = 16 }) => (
+    <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+    >
+        <Polyline points="4 14 10 14 10 20" />
+        <Polyline points="20 10 14 10 14 4" />
+        <Line x1="14" y1="10" x2="21" y2="3" />
+        <Line x1="3" y1="21" x2="10" y2="14" />
     </Svg>
 );
 
@@ -637,5 +774,399 @@ export const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         color: COLORS.errorText,
+    },
+
+    /* Active Call Context Status */
+    contextStateLiveText: {
+        color: COLORS.liveText,
+        fontWeight: '600',
+    },
+
+    /* Active Video Streaming Stage */
+    videoStageCard: {
+        backgroundColor: COLORS.videoStageBg,
+        borderRadius: 20,
+        minHeight: 400,
+        borderWidth: 1,
+        borderColor: COLORS.stageBorder,
+        overflow: 'hidden',
+        position: 'relative',
+        ...cardShadow,
+    },
+    fullscreenModalSafe: {
+        flex: 1,
+        backgroundColor: COLORS.videoStageBg,
+    },
+    videoStageFullscreen: {
+        flex: 1,
+        backgroundColor: COLORS.videoStageBg,
+        position: 'relative',
+    },
+    videoStagePressable: {
+        flex: 1,
+        minHeight: 400,
+        position: 'relative',
+    },
+    videoStagePressableFullscreen: {
+        flex: 1,
+        position: 'relative',
+    },
+    videoPlaceholder: {
+        ...StyleSheet.absoluteFillObject,
+        backgroundColor: COLORS.videoStageBg,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 24,
+        gap: 10,
+    },
+    videoPlaceholderDot: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        backgroundColor: COLORS.receiverDot,
+    },
+    videoPlaceholderTitle: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: COLORS.white,
+        textAlign: 'center',
+    },
+    videoPlaceholderSub: {
+        fontSize: 12,
+        color: COLORS.textPlaceholder,
+        textAlign: 'center',
+    },
+    videoTopScrim: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 76,
+        backgroundColor: 'rgba(2, 6, 23, 0.34)',
+    },
+    videoBottomScrim: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 112,
+        backgroundColor: 'rgba(2, 6, 23, 0.48)',
+    },
+    stageTopOverlay: {
+        position: 'absolute',
+        top: 14,
+        left: 14,
+        right: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    callDurationPill: {
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 999,
+        backgroundColor: COLORS.endCallRose,
+        ...cardShadow,
+    },
+    callDurationText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: COLORS.white,
+        fontVariant: ['tabular-nums'],
+    },
+    maximizeButton: {
+        width: 36,
+        height: 36,
+        borderRadius: 12,
+        backgroundColor: 'rgba(2, 6, 23, 0.42)',
+        borderWidth: 1,
+        borderColor: COLORS.videoBorder,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    webRTCErrorBanner: {
+        position: 'absolute',
+        top: 58,
+        left: 14,
+        right: 14,
+        backgroundColor: 'rgba(185, 28, 28, 0.88)',
+        borderWidth: 1,
+        borderColor: COLORS.errorBorder,
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+    },
+    webRTCErrorText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: COLORS.white,
+        textAlign: 'center',
+    },
+    receiverPip: {
+        position: 'absolute',
+        right: 14,
+        bottom: 78,
+        width: 96,
+        height: 128,
+        borderRadius: 12,
+        backgroundColor: COLORS.videoSurface,
+        borderWidth: 2,
+        borderColor: COLORS.pipBorder,
+        overflow: 'hidden',
+    },
+    receiverPipControlsHidden: {
+        bottom: 16,
+    },
+    receiverPipPlaceholder: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        padding: 6,
+        backgroundColor: COLORS.videoSurface,
+    },
+    receiverPipPlaceholderText: {
+        fontSize: 10,
+        fontWeight: '500',
+        color: COLORS.textPlaceholder,
+        textAlign: 'center',
+    },
+    receiverPipLabelBar: {
+        position: 'absolute',
+        right: 14,
+        bottom: 78,
+        width: 96,
+        backgroundColor: 'rgba(2, 6, 23, 0.62)',
+        paddingHorizontal: 7,
+        paddingVertical: 4,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderBottomLeftRadius: 10,
+        borderBottomRightRadius: 10,
+    },
+    receiverPipLabelText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: COLORS.white,
+    },
+    controlsDockWrapper: {
+        position: 'absolute',
+        left: 14,
+        right: 14,
+        bottom: 14,
+        alignItems: 'center',
+    },
+    controlsDock: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: COLORS.videoDockBg,
+        borderRadius: 16,
+        padding: 6,
+        borderWidth: 1,
+        borderColor: COLORS.videoBorder,
+    },
+    dockButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: COLORS.videoControlBg,
+        borderWidth: 1,
+        borderColor: COLORS.videoBorder,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    dockButtonMuted: {
+        backgroundColor: COLORS.dockMutedBg,
+        borderColor: COLORS.dockMutedBorder,
+    },
+    dockEndCallButton: {
+        width: 48,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: COLORS.endCallRose,
+        borderWidth: 1,
+        borderColor: COLORS.endCallRoseBorder,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    /* Bag & Staff Details Card */
+    bagDetailsHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        gap: 12,
+    },
+    bagTagBlock: {
+        flex: 1,
+        gap: 2,
+    },
+    bagTagLabel: {
+        fontSize: 12,
+        fontWeight: '500',
+        color: COLORS.textMuted,
+    },
+    bagTagValue: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: COLORS.textDark,
+        fontVariant: ['tabular-nums'],
+    },
+    passengerNameText: {
+        fontSize: 13.5,
+        fontWeight: '400',
+        color: COLORS.textLabel,
+        lineHeight: 20,
+    },
+    passengerNameBold: {
+        fontWeight: '700',
+        color: COLORS.textDark,
+    },
+    detailsDividerGrid: {
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: COLORS.surfaceSoft,
+        flexDirection: 'row',
+        gap: 12,
+    },
+    detailsGridCol: {
+        flex: 1,
+        gap: 2,
+    },
+    detailsGridLabel: {
+        fontSize: 12,
+        fontWeight: '500',
+        color: COLORS.textMuted,
+    },
+    detailsGridValue: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: COLORS.textDark,
+    },
+
+    /* Boarding Pass Card */
+    sectionCardHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+    },
+    sectionCardTitle: {
+        fontSize: 15.5,
+        fontWeight: '600',
+        color: COLORS.textDark,
+    },
+    boardingPassToggleBtn: {
+        minHeight: 34,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: COLORS.cardBorder,
+        backgroundColor: COLORS.inputBg,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    boardingPassToggleBtnText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: COLORS.textLabel,
+    },
+    boardingPassFrame: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: COLORS.inputBg,
+        borderRadius: 12,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: COLORS.surfaceSoft,
+    },
+    boardingPassImage: {
+        width: 160,
+        height: 208,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: COLORS.cardBorder,
+        backgroundColor: COLORS.white,
+    },
+    boardingPassImageExpanded: {
+        width: '100%',
+        height: 288,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: COLORS.cardBorder,
+        backgroundColor: COLORS.white,
+    },
+    boardingPassEmptyState: {
+        minHeight: 120,
+        width: '100%',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 16,
+    },
+    boardingPassEmptyText: {
+        fontSize: 13,
+        fontWeight: '500',
+        color: COLORS.textMuted,
+        textAlign: 'center',
+    },
+
+    /* Passenger Consents Card */
+    consentsList: {
+        gap: 10,
+    },
+    consentButton: {
+        minHeight: 44,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 12,
+        borderWidth: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    consentButtonDispose: {
+        backgroundColor: '#FFF1F2',
+        borderColor: '#FECDD3',
+    },
+    consentButtonHandover: {
+        backgroundColor: COLORS.brandPrimarySoft,
+        borderColor: COLORS.brandPrimaryTint,
+    },
+    consentButtonClear: {
+        backgroundColor: COLORS.liveBg,
+        borderColor: COLORS.liveBorder,
+    },
+    consentButtonSelected: {
+        borderWidth: 2,
+        borderColor: COLORS.textDark,
+    },
+    consentButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
+    },
+    consentButtonDisposeText: {
+        color: COLORS.errorText,
+    },
+    consentButtonHandoverText: {
+        color: COLORS.brandPrimaryDark,
+    },
+    consentButtonClearText: {
+        color: COLORS.liveText,
+    },
+    consentSelectedBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 999,
+        backgroundColor: COLORS.white,
+        borderWidth: 1,
+        borderColor: COLORS.cardBorder,
+    },
+    consentSelectedBadgeText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: COLORS.textDark,
     },
 });

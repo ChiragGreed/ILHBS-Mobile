@@ -1,7 +1,12 @@
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Image, SafeAreaView, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, CheckCircleIcon, LogoutIcon, PhoneCallIcon, PhoneOffIcon, VideoCameraIcon, styles } from './styles/ReceiverCallScreen';
 import useReceiverCall from '../hooks/useReceiverCall';
 import useActiveCallAnimation from '../../caller/hooks/useActiveCallAnimation';
+import { ReceiverActiveVideoCall, ReceiverFullscreenVideoModal } from '../components/ReceiverVideoStage';
+import ReceiverBagDetailsCard from '../components/ReceiverBagDetailsCard';
+import ReceiverBoardingPassCard from '../components/ReceiverBoardingPassCard';
+import ReceiverConsentsCard from '../components/ReceiverConsentsCard';
 
 const getInitials = (name) => {
     if (typeof name !== 'string' || !name.trim()) return 'RC';
@@ -31,25 +36,103 @@ const ReceiverCallScreen = () => {
         isAcceptingCall,
         isRejectingCall,
         isEndingCall,
+        localStream,
+        remoteStream,
         mediaStatus,
         mediaError,
+        isMicMuted,
+        isCameraOff,
         handleAcceptCall,
         handleRejectCall,
         handleEndCall,
+        toggleMic,
+        toggleCamera,
+        flipCamera,
         handleLogout,
     } = useReceiverCall();
 
     const isIncomingCall = currentCall?.state === 'RINGING';
     const isCallActive = ACTIVE_CALL_STATES.includes(currentCall?.state);
 
-    const {
-        dot1Anim,
-        dot2Anim,
-        dot3Anim,
-        pulseScale,
-        pulseOpacity,
-        getDotStyle,
-    } = useActiveCallAnimation(isIncomingCall);
+    const [controlsVisible, setControlsVisible] = useState(true);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [callDurationSeconds, setCallDurationSeconds] = useState(0);
+    const [selectedConsent, setSelectedConsent] = useState(null);
+    const [isBoardingPassExpanded, setIsBoardingPassExpanded] = useState(false);
+    const hideControlsTimerRef = useRef(null);
+
+    const scheduleControlsHide = () => {
+        if (hideControlsTimerRef.current) {
+            clearTimeout(hideControlsTimerRef.current);
+        }
+        hideControlsTimerRef.current = setTimeout(() => {
+            setControlsVisible(false);
+        }, 4000);
+    };
+
+    useEffect(() => {
+        if (!isCallActive) {
+            setCallDurationSeconds(0);
+            setIsFullscreen(false);
+            setControlsVisible(true);
+            setSelectedConsent(null);
+            setIsBoardingPassExpanded(false);
+            return undefined;
+        }
+
+        setCallDurationSeconds(0);
+        const interval = setInterval(() => {
+            setCallDurationSeconds((prev) => prev + 1);
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [isCallActive]);
+
+    useEffect(() => {
+        if (!isCallActive) {
+            if (hideControlsTimerRef.current) {
+                clearTimeout(hideControlsTimerRef.current);
+            }
+            return undefined;
+        }
+
+        if (controlsVisible) {
+            scheduleControlsHide();
+        }
+
+        return () => {
+            if (hideControlsTimerRef.current) {
+                clearTimeout(hideControlsTimerRef.current);
+            }
+        };
+    }, [isCallActive, controlsVisible]);
+
+    const handleToggleControls = () => {
+        setControlsVisible((prev) => !prev);
+    };
+
+    const handleToggleMic = () => {
+        toggleMic();
+        scheduleControlsHide();
+    };
+
+    const handleToggleCamera = () => {
+        toggleCamera();
+        scheduleControlsHide();
+    };
+
+    const handleFlipCamera = () => {
+        flipCamera();
+        scheduleControlsHide();
+    };
+
+    const handleToggleFullscreen = () => {
+        setIsFullscreen((prev) => !prev);
+        setControlsVisible(true);
+        scheduleControlsHide();
+    };
+
+    const { dot1Anim, dot2Anim, dot3Anim, pulseScale, pulseOpacity, getDotStyle } = useActiveCallAnimation(isIncomingCall);
 
     if (loading) {
         return (
@@ -90,6 +173,24 @@ const ReceiverCallScreen = () => {
     const bagTagLabel = currentCall?.callReference || currentCall?.bagTag || '—';
     const passengerLabel = currentCall?.passengerName || currentCall?.passenger || '';
 
+    const airlineStaffLabel =
+        currentCall?.airlineStaffName ||
+        currentCall?.staffName ||
+        currentCall?.callerDisplayName ||
+        currentCall?.callerName ||
+        '—';
+    const aepNumberLabel =
+        currentCall?.aepNumber ||
+        currentCall?.callerAepNumber ||
+        currentCall?.aep ||
+        '—';
+    const boardingPassUri =
+        currentCall?.boardingPassImage ||
+        currentCall?.boardingPassUrl ||
+        currentCall?.boardingPassUri ||
+        currentCall?.boardingPass ||
+        '';
+
     const countdownLabel = isAcceptingCall
         ? 'Connecting...'
         : isRejectingCall
@@ -104,6 +205,18 @@ const ReceiverCallScreen = () => {
         ? `Registered${receiverStatus?.locationName ? ` at ${receiverStatus.locationName}` : ''}. Listening for calls.`
         : connectionError || 'Connecting to the Calling App service...';
 
+    const contextStatusLabel = isIncomingCall
+        ? 'Incoming call'
+        : isCallActive
+            ? currentCall?.state === 'CONNECTED'
+                ? 'Audio/video connected.'
+                : currentCall?.state === 'RECONNECTING'
+                    ? 'Reconnecting...'
+                    : 'Connecting audio/video...'
+            : isOnline
+                ? 'Standby'
+                : connectionLabel;
+
     const footerNotice = isIncomingCall
         ? isAcceptingCall
             ? 'Call accepted. Starting secure audio/video connection.'
@@ -111,8 +224,29 @@ const ReceiverCallScreen = () => {
                 ? 'Rejecting incoming call...'
                 : 'Incoming call'
         : isCallActive
-            ? `Call active · Media: ${mediaStatus}`
+            ? selectedConsent
+                ? `Passenger consent recorded: ${selectedConsent}.`
+                : `VR call active with ${callerDisplayName}.`
             : 'VR App · Secure one-to-one assistance';
+
+    const videoStageProps = {
+        remoteStream,
+        localStream,
+        mediaStatus,
+        mediaError,
+        callerDisplayName,
+        callDurationSeconds,
+        isCameraOff,
+        isMicMuted,
+        isEndingCall,
+        controlsVisible,
+        onToggleControls: handleToggleControls,
+        onToggleFullscreen: handleToggleFullscreen,
+        onToggleMic: handleToggleMic,
+        onToggleCamera: handleToggleCamera,
+        onFlipCamera: handleFlipCamera,
+        onEndCallPress: handleEndCall,
+    };
 
     return (
         <SafeAreaView style={styles.safeArea}>
@@ -174,15 +308,10 @@ const ReceiverCallScreen = () => {
                             style={[
                                 styles.contextStateLabel,
                                 isIncomingCall && styles.contextStateIncoming,
+                                isCallActive && currentCall?.state === 'CONNECTED' && styles.contextStateLiveText,
                             ]}
                         >
-                            {isIncomingCall
-                                ? 'Incoming call'
-                                : isCallActive
-                                    ? currentCall.state
-                                    : isOnline
-                                        ? 'Standby'
-                                        : connectionLabel}
+                            {contextStatusLabel}
                         </Text>
                     </View>
 
@@ -214,8 +343,10 @@ const ReceiverCallScreen = () => {
                         </View>
                     </View>
 
-                    {/* ── Dark Stage Card (Ready vs Incoming Call) ── */}
-                    {isIncomingCall ? (
+                    {/* ── Dark Stage Card (Ready vs Incoming Call vs Active Video Call) ── */}
+                    {isCallActive ? (
+                        <ReceiverActiveVideoCall {...videoStageProps} />
+                    ) : isIncomingCall ? (
                         <View style={styles.stageCard} accessibilityLabel="Incoming call status">
                             <View style={styles.phoneBadgeWrapper}>
                                 <Animated.View
@@ -340,39 +471,27 @@ const ReceiverCallScreen = () => {
                             </View>
                         </View>
                     ) : isCallActive ? (
-                        <View style={[styles.card, styles.detailsActionCard]} accessibilityLabel="Active call details">
-                            <View style={styles.callSummaryRow}>
-                                <View style={styles.callSummaryLeft}>
-                                    <Text style={styles.callSummaryTitle} numberOfLines={1}>
-                                        Call with {callerDisplayName}
-                                    </Text>
-                                    <Text style={styles.callSummaryMeta} numberOfLines={1}>
-                                        Bag tag: {bagTagLabel}
-                                    </Text>
-                                </View>
+                        <>
+                            <ReceiverBagDetailsCard
+                                bagTagLabel={bagTagLabel}
+                                passengerName={passengerLabel}
+                                airlineStaffName={airlineStaffLabel}
+                                aepNumber={aepNumberLabel}
+                                callState={currentCall?.state}
+                            />
 
-                                <View style={styles.activeBadge}>
-                                    <Text style={styles.activeBadgeText}>{currentCall.state}</Text>
-                                </View>
-                            </View>
+                            <ReceiverBoardingPassCard
+                                boardingPassUri={boardingPassUri}
+                                isExpanded={isBoardingPassExpanded}
+                                onToggleExpand={() => setIsBoardingPassExpanded((prev) => !prev)}
+                            />
 
-                            <TouchableOpacity
-                                style={[
-                                    styles.endCallButton,
-                                    isEndingCall && styles.actionButtonDisabled,
-                                ]}
-                                onPress={handleEndCall}
+                            <ReceiverConsentsCard
+                                selectedConsent={selectedConsent}
+                                onSelectConsent={setSelectedConsent}
                                 disabled={isEndingCall}
-                                activeOpacity={0.8}
-                                accessibilityRole="button"
-                                accessibilityLabel="End call"
-                            >
-                                <PhoneOffIcon color={COLORS.errorText} size={17} />
-                                <Text style={styles.endCallButtonText}>
-                                    {isEndingCall ? 'Ending call...' : 'End call'}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
+                            />
+                        </>
                     ) : (
                         <View style={[styles.card, styles.connectionCard]} accessibilityLabel="Receiver connection status">
                             <View style={styles.connectionLeft}>
@@ -418,6 +537,12 @@ const ReceiverCallScreen = () => {
                             {loggingOut ? 'Signing out...' : 'Sign out'}
                         </Text>
                     </TouchableOpacity>
+
+                    <ReceiverFullscreenVideoModal
+                        visible={isCallActive && isFullscreen}
+                        onRequestClose={handleToggleFullscreen}
+                        {...videoStageProps}
+                    />
                 </ScrollView>
             </View>
         </SafeAreaView>
